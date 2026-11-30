@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "../design-system/tokens.css";
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-neutral-2 font-sans text-neutral-90 antialiased;
+    /* farnoudhosseini */ /* Two very soft tints over a near-white base: enough depth for the glass to
+       read as a surface, quiet enough that content stays the focus. */
+    background-image:
+      radial-gradient(58rem 40rem at 82% -14%, rgb(5 90 255 / 0.06) 0%, rgb(5 90 255 / 0) 68%),
+      radial-gradient(48rem 36rem at 4% 106%, rgb(71 43 128 / 0.04) 0%, rgb(71 43 128 / 0) 66%);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  /* farnoudhosseini */ /* Tailwind v4 resets button cursors; everything clickable should read as clickable. */
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="menuitem"],
+  [role="tab"],
+  [role="switch"],
+  summary,
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-50;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-neutral-20;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@layer components {
+  /* farnoudhosseini */ /* Card surface: mostly opaque white, hairline border and one soft shadow.
+     The blur is a light touch, not a lens. */
+  .glass-surface {
+    background-color: rgb(255 255 255 / 0.86);
+    border: 1px solid rgb(16 24 40 / 0.06);
+    box-shadow:
+      0 1px 2px rgb(16 24 40 / 0.03),
+      0 14px 30px -26px rgb(16 24 40 / 0.3);
+    backdrop-filter: blur(10px) saturate(115%);
+    -webkit-backdrop-filter: blur(10px) saturate(115%);
+  }
+
+  /* farnoudhosseini */ /* Sticky chrome: a flat translucent sheet separated by a single hairline. */
+  .glass-bar {
+    background-color: rgb(255 255 255 / 0.84);
+    box-shadow: 0 1px 0 rgb(16 24 40 / 0.04);
+    backdrop-filter: blur(14px) saturate(120%);
+    -webkit-backdrop-filter: blur(14px) saturate(120%);
+  }
+
+  /* farnoudhosseini */ /* Floating panels stay solid white so menus never compete with the page behind them. */
+  .glass-float {
+    background-color: #ffffff;
+    border: 1px solid rgb(16 24 40 / 0.07);
+    box-shadow:
+      0 1px 2px rgb(16 24 40 / 0.04),
+      0 18px 40px -28px rgb(16 24 40 / 0.35);
+  }
+
+  /* farnoudhosseini */ /* Small controls: one hairline, no lift; only colour responds to the pointer. */
+  .glass-pill {
+    background-color: rgb(255 255 255 / 0.7);
+    border: 1px solid rgb(16 24 40 / 0.06);
+    box-shadow: 0 1px 2px rgb(16 24 40 / 0.03);
+    backdrop-filter: blur(10px) saturate(115%);
+    -webkit-backdrop-filter: blur(10px) saturate(115%);
+    transition:
+      background-color 0.22s ease,
+      border-color 0.22s ease,
+      color 0.22s ease;
+  }
+
+  /* farnoudhosseini */ /* Inset well for segmented controls: a tint, not another sheet of glass. */
+  .glass-well {
+    background-color: rgb(16 24 40 / 0.035);
+    border: 1px solid rgb(16 24 40 / 0.05);
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@layer utilities {
+  .rise-in {
+    animation: rise-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  /* farnoudhosseini */ /* Brand accent for the selected navigation segment: one static blue gradient. */
+  .accent-fill {
+    background-image: linear-gradient(160deg, #2b7bff 0%, #055aff 100%);
+  }
+}
+
+/* farnoudhosseini */ /* The remaining motion is a short entrance, so it is fully disabled on request. */
+@media (prefers-reduced-motion: reduce) {
+  .rise-in {
+    animation: none !important;
+  }
+
+  .glass-pill {
+    transition: none !important;
+  }
+}

@@ -1,0 +1,66 @@
+/* farnoudhosseini */ /* Design tokens extracted from the reference panel's computed styles. */
+
+@theme {
+  --font-sans: "Vazirmatn Variable", "Vazirmatn", "Segoe UI", system-ui, sans-serif;
+
+  /* farnoudhosseini */ /* Primitive palette */
+  --color-primary-2: #ebf8ff;
+  --color-primary-4: #e1f2ff;
+  --color-primary-6: #d7ebff;
+  --color-primary-8: #cdedff;
+  --color-primary-10: #c3deff;
+  --color-primary-20: #8fbdff;
+  --color-primary-30: #5d9cff;
+  --color-primary-40: #2b7bff;
+  --color-primary-50: #055aff;
+  --color-primary-60: #0048cc;
+  --color-primary-70: #003699;
+  --color-primary-80: #022466;
+  --color-primary-90: #001233;
+  --color-primary-94: #010b1f;
+
+  --color-neutral-0: #ffffff;
+  --color-neutral-2: #fafafb;
+  --color-neutral-4: #f6f6f6;
+  --color-neutral-6: #f1f1f2;
+  --color-neutral-8: #ededee;
+  --color-neutral-10: #e8e8e9;
+  --color-neutral-20: #d2d2d4;
+  --color-neutral-30: #bbbbbe;
+  --color-neutral-40: #a5a5a9;
+  --color-neutral-50: #8e8e93;
+  --color-neutral-60: #727276;
+  --color-neutral-70: #555558;
+  --color-neutral-80: #39393b;
+  --color-neutral-90: #1c1c1d;
+  --color-neutral-100: #000000;
+
+  --color-success: #03d54a;
+  --color-success-ink: #018a3c;
+  --color-error: #ff2400;
+  --color-warning: #fdbc02;
+  --color-info: #018fe1;
+  --color-accent-violet: #472b80;
+  --color-accent-gold: #efbf04;
+  --color-gold-ink: #a2760a;
+  --color-accent-orange: #ff5f1f;
+
+  /* farnoudhosseini */ /* Radii */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+
+  /* farnoudhosseini */ /* Elevation */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 20px -8px rgb(0 0 0 / 0.08);
+  --shadow-content: 0 0 2px rgb(0 0 0 / 0.08);
+  --shadow-menu: 0 0 2px rgb(0 0 0 / 0.15);
+  --shadow-input: 0 2px 7px rgb(0 0 0 / 0.08);
+
+  /* farnoudhosseini */ /* Layout scale */
+  --breakpoint-nav: 1400px;
+  --container-panel: 1400px;
+}
