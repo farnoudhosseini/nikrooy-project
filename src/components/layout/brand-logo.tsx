@@ -40,11 +40,11 @@ export function BrandLogo({ size = "md", className }: BrandLogoProps) {
             isSmall ? "text-base" : "text-lg md:text-xl",
           )}
         >
-          نیک‌روی
+          سیمس
         </span>
         {!isSmall ? (
           <span className="mt-1 hidden text-[10px] font-medium text-neutral-50 sm:block">
-            سامانه یکپارچه آموزش
+            سامانه یکپارچه مدیریت سازمانی
           </span>
         ) : null}
       </span>

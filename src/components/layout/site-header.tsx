@@ -17,7 +17,7 @@ export function SiteHeader() {
         </MobileNav>
 
         <div className="flex flex-1 justify-center nav:flex-none">
-          <Link href="/panel" aria-label="نیک‌روی — صفحه شخصی" className="shrink-0">
+          <Link href="/panel" aria-label="سیمس — صفحه شخصی" className="shrink-0">
             <BrandLogo />
           </Link>
         </div>

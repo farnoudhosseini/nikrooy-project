@@ -4,10 +4,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "نیک‌روی | سامانه یکپارچه آموزش",
-    template: "%s | نیک‌روی",
+    default: "سیمس | سامانه یکپارچه مدیریت سازمانی",
+    template: "%s | سیمس",
   },
-  description: "پنل یکپارچه مدیریت آموزش نیک‌روی",
+  description: "پنل یکپارچه مدیریت آموزش سیمس",
 };
 
 export const viewport: Viewport = {
