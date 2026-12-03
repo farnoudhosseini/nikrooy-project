@@ -41,6 +41,11 @@ export function getDayPeriod(date: Date = new Date()): DayPeriod {
   return "night";
 }
 
+// farnoudhosseini */ Minutes since midnight; drives the hero's sun orbit.
+export function getDayMinutes(date: Date = new Date()): number {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
 // farnoudhosseini */ Greeting that matches the current part of the day.
 export const greetingByPeriod: Record<DayPeriod, string> = {
   morning: "صبح بخیر",

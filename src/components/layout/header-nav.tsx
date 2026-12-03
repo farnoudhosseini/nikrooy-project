@@ -16,7 +16,7 @@ export function HeaderNav() {
   return (
     <nav
       aria-label="ناوبری اصلی"
-      className="glass-pill mx-auto hidden items-center gap-1 rounded-full p-1 nav:flex"
+      className="glass-pill flex items-center gap-1 rounded-full p-1"
     >
       {headerNav.map((item) => {
         const Icon = item.icon;

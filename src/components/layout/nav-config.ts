@@ -1,17 +1,18 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Building2,
   ChartColumn,
-  ClipboardList,
   CreditCard,
+  GraduationCap,
   Headphones,
   Home,
+  LayoutGrid,
   MessageSquare,
-  PhoneCall,
+  NotebookPen,
   Sparkles,
   Store,
   Users,
   Wallet,
+  Wrench,
 } from "lucide-react";
 
 export type NavItem = {
@@ -25,14 +26,28 @@ export const sidebarNav: NavItem[] = [
   { href: "/panel", label: "صفحه شخصی", icon: Home },
   { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
   { href: "/panel/checkout", label: "تسویه‌حساب", icon: CreditCard },
-  { href: "/panel/exams", label: "آزمون‌ها", icon: ClipboardList },
   { href: "/panel/wallet", label: "کیف پول", icon: Wallet },
-  { href: "/panel/calls", label: "اقدامات تماس", icon: PhoneCall },
-  { href: "/panel/hrm", label: "مدیریت منابع انسانی", icon: Users },
-  { href: "/panel/corp", label: "مدیریت سازمان", icon: Building2 },
-  { href: "/panel/analytics", label: "تحلیل داده و نمودارها", icon: ChartColumn },
-  { href: "/panel/assistant", label: "دستیار هوش مصنوعی", icon: Sparkles },
+  { href: "/panel/assistant", label: "دستیار هوش مصنوعی و تحلیل داده", icon: Sparkles },
+];
+
+// farnoudhosseini */ The single "خدمات" entry that opens the nested service list.
+export const servicesItem = { label: "خدمات", icon: LayoutGrid };
+
+// farnoudhosseini */ Service tools, revealed inside the nested services panel.
+export const serviceNav: NavItem[] = [
+  { href: "/panel/tools", label: "ابزار آزمون", icon: Wrench },
   { href: "/panel/market", label: "ماز مارکت", icon: Store },
+  { href: "/panel/crm", label: "CRM", icon: Users },
+  { href: "/panel/accounting", label: "حسابداری", icon: ChartColumn },
+  { href: "/panel/planner", label: "برنامه‌نگار", icon: NotebookPen },
+  { href: "/panel/study-planning", label: "برنامه‌ریزی تحصیلی", icon: GraduationCap },
+];
+
+// farnoudhosseini */ Header shortcuts mirror the same sections, shortened for the top bar.
+export const headerNav: NavItem[] = [
+  { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
+  { href: "/panel/assistant", label: "دستیار هوش مصنوعی", icon: Sparkles },
+  { href: "/panel/contact", label: "تماس با ما", icon: Headphones },
 ];
 
 // farnoudhosseini */ Utility routes reachable from chrome but outside the sidebar order.
@@ -47,11 +62,3 @@ export const secondarySectionTitles: Record<string, string> = {
   theme: "پوسته و ظاهر",
   logout: "خروج از حساب",
 };
-
-// farnoudhosseini */ Header shortcuts mirror the same sections, shortened for the top bar.
-export const headerNav: NavItem[] = [
-  { href: "/panel/market", label: "ماز مارکت", icon: Store },
-  { href: "/panel/analytics", label: "تحلیل داده", icon: ChartColumn },
-  { href: "/panel/assistant", label: "دستیار هوش مصنوعی", icon: Sparkles },
-  { href: "/panel/contact", label: "تماس با ما", icon: Headphones },
-];

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, ClipboardList, MessageSquare, Monitor, User } from "lucide-react";
+import { CalendarClock, ListTodo, MessageSquare, User } from "lucide-react";
+import { cn } from "@/lib/cn";
 import {
   formatCount,
   formatPersianDate,
+  getDayMinutes,
   getDayPeriod,
   greetingByPeriod,
   type DayPeriod,
@@ -18,11 +20,10 @@ type HeroStat = {
   icon: LucideIcon;
 };
 
-// farnoudhosseini */ Derived placeholder counts until the dashboard is wired to real data.
+// farnoudhosseini */ Three counters only: today's work, tomorrow's work, unread messages.
 const heroStats: HeroStat[] = [
-  { label: "آزمون‌های پیش‌رو امروز", value: 0, unit: "آزمون", icon: ClipboardList },
-  { label: "کلاس‌های پیش‌رو امروز", value: 0, unit: "کلاس", icon: Monitor },
-  { label: "برنامه‌های فردا", value: 0, unit: "برنامه", icon: CalendarDays },
+  { label: "کارهای امروز", value: 0, unit: "کار", icon: ListTodo },
+  { label: "کارهای فردا", value: 0, unit: "کار", icon: CalendarClock },
   { label: "پیام خوانده‌نشده", value: 0, unit: "پیام", icon: MessageSquare },
 ];
 
@@ -42,41 +43,124 @@ const stars = [
   { top: "54%", start: "51%", size: 2 },
 ];
 
-// farnoudhosseini */ Welcome hero: sky switches at 17:00 — sun by day, moon and stars at night.
-export function WelcomeHero({ initialPeriod }: { initialPeriod: DayPeriod }) {
+// farnoudhosseini */ The sun wears a different face in each part of the day.
+const sunByPeriod: Record<DayPeriod, string> = {
+  morning: "size-6 bg-[#FFD68F] shadow-[0_0_22px_6px_rgb(255_214_143/0.45)]",
+  noon: "size-8 bg-[#FFEDB0] shadow-[0_0_30px_9px_rgb(255_237_176/0.5)]",
+  evening: "size-7 bg-[#FFB283] shadow-[0_0_24px_7px_rgb(255_178_131/0.42)]",
+  night: "size-6 bg-[#DBE4FA] shadow-[0_0_20px_6px_rgb(219_228_250/0.28)]",
+};
+
+// farnoudhosseini */ Hour ticks around the orbit, positioned by trigonometry so RTL never mirrors them.
+const hourTicks = Array.from({ length: 12 }, (_, index) => {
+  const radians = ((index * 30 - 90) * Math.PI) / 180;
+
+  return {
+    key: index,
+    left: `${50 + 47 * Math.cos(radians)}%`,
+    top: `${50 + 47 * Math.sin(radians)}%`,
+    isQuarter: index % 3 === 0,
+  };
+});
+
+function persianTwoDigits(value: number) {
+  return value.toLocaleString("fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
+}
+
+// farnoudhosseini */ Sun dial: 12:00 sits at the top and one full turn covers 24 hours.
+function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
+  const angle = ((minutes - 12 * 60) / (24 * 60)) * 360;
+  const radians = ((angle - 90) * Math.PI) / 180;
+  const clock = `${persianTwoDigits(Math.floor(minutes / 60))}:${persianTwoDigits(minutes % 60)}`;
+
+  return (
+    <div
+      role="img"
+      aria-label={`گردش خورشید در طول شبانه‌روز؛ ساعت ${clock}`}
+      className="relative mx-auto size-28 shrink-0 md:size-40"
+    >
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full border border-dashed border-white/20"
+      />
+
+      {hourTicks.map((tick) => (
+        <span
+          key={tick.key}
+          aria-hidden="true"
+          className={cn(
+            "absolute -translate-x-1/2 -translate-y-1/2 rounded-full",
+            tick.isQuarter ? "size-1 bg-white/45" : "size-1 bg-white/20",
+          )}
+          style={{ left: tick.left, top: tick.top }}
+        />
+      ))}
+
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-[left,top,width,height] duration-700 ease-out",
+          sunByPeriod[period],
+        )}
+        style={{
+          left: `${50 + 44 * Math.cos(radians)}%`,
+          top: `${50 + 44 * Math.sin(radians)}%`,
+        }}
+      />
+
+      <span className="absolute inset-0 grid place-items-center text-[11px] font-semibold text-white/60 md:text-xs">
+        {clock}
+      </span>
+    </div>
+  );
+}
+
+// farnoudhosseini */ Welcome hero: the sky changes by hour and the sun travels the full day circle.
+export function WelcomeHero({
+  initialPeriod,
+  initialMinutes,
+}: {
+  initialPeriod: DayPeriod;
+  initialMinutes: number;
+}) {
   const [period, setPeriod] = useState<DayPeriod>(initialPeriod);
+  const [minutes, setMinutes] = useState<number>(initialMinutes);
   const isNight = period === "night";
 
-  // farnoudhosseini */ Re-check the part of the day so the sky changes while the panel stays open.
+  // farnoudhosseini */ Re-check the clock so the scene moves while the panel stays open.
   useEffect(() => {
-    const sync = () => setPeriod(getDayPeriod());
+    const sync = () => {
+      const now = new Date();
+      setPeriod(getDayPeriod(now));
+      setMinutes(getDayMinutes(now));
+    };
     sync();
 
-    const timer = window.setInterval(sync, 60_000);
+    const timer = window.setInterval(sync, 30_000);
     return () => window.clearInterval(timer);
   }, []);
 
   return (
     <section
-      className={
+      className={cn(
+        "rise-in relative isolate flex flex-col justify-between overflow-hidden rounded-2xl p-4 text-white md:min-h-[280px] md:p-6",
         isNight
-          ? "rise-in relative isolate flex flex-col justify-between overflow-hidden rounded-2xl bg-[linear-gradient(155deg,#0d1d3d_0%,#071229_58%,#050b1c_100%)] p-4 text-white md:min-h-[280px] md:p-6"
-          : "rise-in relative isolate flex flex-col justify-between overflow-hidden rounded-2xl bg-[linear-gradient(155deg,#1559d8_0%,#0a45b8_58%,#073694_100%)] p-4 text-white md:min-h-[280px] md:p-6"
-      }
+          ? "bg-[linear-gradient(155deg,#0d1d3d_0%,#071229_58%,#050b1c_100%)]"
+          : "bg-[linear-gradient(155deg,#1559d8_0%,#0a45b8_58%,#073694_100%)]",
+      )}
     >
       <div
         aria-hidden="true"
-        className={
+        className={cn(
+          "pointer-events-none absolute inset-0 -z-10",
           isNight
-            ? "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(90%_80%_at_88%_-14%,rgba(96,140,220,0.22)_0%,rgba(96,140,220,0)_60%)]"
-            : "pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(90%_80%_at_88%_-14%,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0)_62%)]"
-        }
+            ? "bg-[radial-gradient(90%_80%_at_88%_-14%,rgba(96,140,220,0.22)_0%,rgba(96,140,220,0)_60%)]"
+            : "bg-[radial-gradient(90%_80%_at_88%_-14%,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0)_62%)]",
+        )}
       />
 
-      {isNight ? (
-        <>
-          {/* farnoudhosseini */} {/* Night sky: a still moon with a soft halo and a few quiet stars. */}
-          {stars.map((star) => (
+      {isNight
+        ? stars.map((star) => (
             <span
               key={`${star.top}-${star.start}`}
               aria-hidden="true"
@@ -88,68 +172,60 @@ export function WelcomeHero({ initialPeriod }: { initialPeriod: DayPeriod }) {
                 height: star.size,
               }}
             />
-          ))}
+          ))
+        : null}
 
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute end-[9%] top-6 -z-10 size-12 rounded-full bg-[#eef3ff] shadow-[0_0_50px_12px_rgb(196_214_255/0.2)]"
-          >
-            <span className="absolute start-[26%] top-[54%] size-2.5 rounded-full bg-[#cfdcf4]/70" />
-            <span className="absolute start-[56%] top-[28%] size-1.5 rounded-full bg-[#cfdcf4]/60" />
-          </div>
-        </>
-      ) : (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute end-[9%] top-6 -z-10 size-12 rounded-full bg-white/25"
-        />
-      )}
+      <div className="flex flex-col gap-5 md:flex-row md:items-center md:gap-8">
+        <div className="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 ring-1 ring-white/20">
+                <User className="size-5" strokeWidth={1.7} aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">
+                  {greetingByPeriod[period]} کاربر!
+                </h2>
+                <p className="mt-1 text-xs text-white/75 md:text-sm">
+                  {isNight ? "برای امشب برنامه‌ای باقی نمانده." : "برای امروز برنامه‌ای باقی نمانده."}
+                </p>
+              </div>
+            </div>
 
-      <div className="flex flex-col gap-5 md:gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white/12 ring-1 ring-white/20">
-              <User className="size-5" strokeWidth={1.7} aria-hidden="true" />
-            </span>
-            <div>
-              <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">
-                {greetingByPeriod[period]} کاربر!
-              </h2>
-              <p className="mt-1 text-xs text-white/75 md:text-sm">
-                {isNight ? "برای امشب برنامه‌ای باقی نمانده." : "برای امروز برنامه‌ای باقی نمانده."}
-              </p>
+            <div className="order-first flex h-8 shrink-0 items-center gap-1.5 self-start rounded-full border border-white/15 bg-white/10 px-3 text-[11px] text-white/85 md:order-none md:self-auto md:text-xs">
+              <CalendarClock className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
+              <span>{formatPersianDate()}</span>
             </div>
           </div>
 
-          <div className="order-first flex h-8 shrink-0 items-center gap-1.5 self-start rounded-full border border-white/15 bg-white/10 px-3 text-[11px] text-white/85 md:order-none md:self-auto md:text-xs">
-            <CalendarDays className="size-3.5 shrink-0" strokeWidth={1.8} aria-hidden="true" />
-            <span>{formatPersianDate()}</span>
-          </div>
+          <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 md:gap-3">
+            {heroStats.map((stat) => {
+              const Icon = stat.icon;
+
+              return (
+                <li
+                  key={stat.label}
+                  className="flex flex-col gap-1 rounded-xl border border-white/15 bg-white/8 p-3"
+                >
+                  <span className="text-[11px] font-medium leading-5 text-white/80">
+                    {stat.label}
+                  </span>
+                  <div className="flex items-end justify-between gap-2">
+                    <span className="flex items-baseline gap-1">
+                      <span className="text-lg font-bold leading-6">{formatCount(stat.value)}</span>
+                      <span className="text-[11px] text-white/65">{stat.unit}</span>
+                    </span>
+                    <span className="grid size-8 place-items-center rounded-lg bg-white/10 text-white/85">
+                      <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4 md:gap-3">
-          {heroStats.map((stat) => {
-            const Icon = stat.icon;
-
-            return (
-              <li
-                key={stat.label}
-                className="flex flex-col gap-1 rounded-xl border border-white/15 bg-white/8 p-3"
-              >
-                <span className="text-[11px] font-medium leading-5 text-white/80">{stat.label}</span>
-                <div className="flex items-end justify-between gap-2">
-                  <span className="flex items-baseline gap-1">
-                    <span className="text-lg font-bold leading-6">{formatCount(stat.value)}</span>
-                    <span className="text-[11px] text-white/65">{stat.unit}</span>
-                  </span>
-                  <span className="grid size-8 place-items-center rounded-lg bg-white/10 text-white/85">
-                    <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
-                  </span>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <SunDial period={period} minutes={minutes} />
       </div>
     </section>
   );

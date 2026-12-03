@@ -7,7 +7,7 @@ import { NotificationMenu } from "./notification-menu";
 import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
-// farnoudhosseini */ Sticky header: brand (start), primary nav (center, >=1400px), account cluster (end).
+// farnoudhosseini */ Sticky header: menu button, brand lockup, centered shortcuts, account cluster.
 export function SiteHeader() {
   return (
     <header className="glass-bar sticky top-0 z-40 border-b border-neutral-8/70">
@@ -16,15 +16,15 @@ export function SiteHeader() {
           <SidebarNav variant="drawer" />
         </MobileNav>
 
-        <div className="flex flex-1 justify-center nav:flex-none">
-          <Link href="/panel" aria-label="سیمس — صفحه شخصی" className="shrink-0">
-            <BrandLogo />
-          </Link>
+        <Link href="/panel" aria-label="صفحه شخصی" className="shrink-0">
+          <BrandLogo />
+        </Link>
+
+        <div className="hidden min-w-0 flex-1 justify-center xl:flex">
+          <HeaderNav />
         </div>
 
-        <HeaderNav />
-
-        <div className="ms-auto flex shrink-0 items-center gap-2 nav:ms-0">
+        <div className="ms-auto flex shrink-0 items-center gap-2 xl:ms-0">
           <Link
             href="/panel/cart"
             aria-label="سبد خرید"

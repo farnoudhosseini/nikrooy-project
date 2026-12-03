@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { Construction } from "lucide-react";
-import { headerNav, secondarySectionTitles, sidebarNav } from "@/components/layout/nav-config";
+import {
+  headerNav,
+  secondarySectionTitles,
+  serviceNav,
+  sidebarNav,
+} from "@/components/layout/nav-config";
 import { PageHeader } from "@/components/panel/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -18,7 +23,7 @@ export default async function PanelSectionPage({ params }: SectionPageProps) {
   const { section } = await params;
   const href = `/panel/${section.join("/")}`;
   // farnoudhosseini */ Longest matching route wins, so /panel does not swallow every child route.
-  const match = [...sidebarNav, ...headerNav]
+  const match = [...sidebarNav, ...serviceNav, ...headerNav]
     .filter(
       (item) =>
         item.href === href || (item.href !== "/panel" && href.startsWith(`${item.href}/`)),
