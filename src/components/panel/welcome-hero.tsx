@@ -51,14 +51,18 @@ const sunByPeriod: Record<DayPeriod, string> = {
   night: "size-6 bg-[#DBE4FA] shadow-[0_0_20px_6px_rgb(219_228_250/0.28)]",
 };
 
+// Percent positions are rounded to 2 decimals: the browser reads CSS values back with limited
+// precision, so long floating-point tails make the server HTML and the client disagree.
+const percent = (value: number) => `${Math.round(value * 100) / 100}%`;
+
 // farnoudhosseini */ Hour ticks around the orbit, positioned by trigonometry so RTL never mirrors them.
 const hourTicks = Array.from({ length: 12 }, (_, index) => {
   const radians = ((index * 30 - 90) * Math.PI) / 180;
 
   return {
     key: index,
-    left: `${50 + 47 * Math.cos(radians)}%`,
-    top: `${50 + 47 * Math.sin(radians)}%`,
+    left: percent(50 + 47 * Math.cos(radians)),
+    top: percent(50 + 47 * Math.sin(radians)),
     isQuarter: index % 3 === 0,
   };
 });
@@ -103,8 +107,8 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
           sunByPeriod[period],
         )}
         style={{
-          left: `${50 + 44 * Math.cos(radians)}%`,
-          top: `${50 + 44 * Math.sin(radians)}%`,
+          left: percent(50 + 44 * Math.cos(radians)),
+          top: percent(50 + 44 * Math.sin(radians)),
         }}
       />
 
