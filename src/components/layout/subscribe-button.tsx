@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, Building2, Check, Crown, Gem, X } from "lucide-react";
+import { ArrowLeft, Building2, Check, Gem, X } from "lucide-react";
 import { PixelCard } from "@/components/ui/pixel-card";
 import { cn } from "@/lib/cn";
 
@@ -34,7 +34,8 @@ const plans = [
     features: ["+۱۰ ابزار پیشرفته", "دستیار هوش مصنوعی و تحلیل داده", "پشتیبانی اختصاصی", "بدون محدودیت تعداد کاربر"],
     cta: "خرید اشتراک",
     href: "/panel/shop",
-    icon: Crown,
+    // farnoudhosseini */ The diamond tier wears a silver gem, not a crown, so the metal reads at a glance.
+    icon: Gem,
     featured: true,
     colors: ["#2b7bff", "#055aff", "#9cc3ff"],
     glowColor: "#055aff",
@@ -200,7 +201,11 @@ export function SubscribeButton() {
                                   <span
                                     className={cn(
                                       "grid size-11 place-items-center rounded-2xl",
-                                      plan.featured ? "bg-primary-6 text-primary-60" : "bg-neutral-6 text-neutral-60",
+                                      plan.id === "diamond"
+                                        ? "bg-[linear-gradient(150deg,#ffffff_0%,#e6ebf2_42%,#b9c3d1_100%)] text-[#5c6b7f] ring-1 ring-white/70 shadow-[inset_0_1px_0_rgb(255_255_255/0.95),0_6px_14px_-8px_rgb(15_23_42/0.5)]"
+                                        : plan.featured
+                                          ? "bg-primary-6 text-primary-60"
+                                          : "bg-neutral-6 text-neutral-60",
                                     )}
                                   >
                                     <Icon className="size-5" strokeWidth={1.8} aria-hidden="true" />
