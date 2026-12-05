@@ -97,6 +97,14 @@
       color 0.22s ease;
   }
 
+  /* farnoudhosseini */ /* Night moon: the crescent is cut by a soft mask instead of an inset shadow,
+     so no colour is ever painted over the sky and the edge stays gentle. */
+  .moon-crescent {
+    -webkit-mask-image: radial-gradient(ellipse 49% 49% at 36% 62%, transparent 0 94%, #000 100%);
+    mask-image: radial-gradient(ellipse 49% 49% at 36% 62%, transparent 0 94%, #000 100%);
+    filter: drop-shadow(0 0 7px rgb(206 226 255 / 0.55));
+  }
+
   /* farnoudhosseini */ /* Inset well for segmented controls: a tint, not another sheet of glass. */
   .glass-well {
     background-color: rgb(16 24 40 / 0.035);
@@ -135,6 +143,12 @@
     animation: sun-spin 60s linear infinite;
   }
 
+  /* farnoudhosseini */ /* Counter-spin for the travelling body: it orbits with the dial but keeps its
+     own face upright, so the night crescent never tumbles as it moves. */
+  .orbit-upright {
+    animation: sun-spin 60s linear infinite reverse;
+  }
+
   /* farnoudhosseini */ /* Brand accent for the selected navigation segment: one static blue gradient. */
   .accent-fill {
     background-image: linear-gradient(160deg, #2b7bff 0%, #055aff 100%);
@@ -145,7 +159,8 @@
    fully disabled on request. */
 @media (prefers-reduced-motion: reduce) {
   .rise-in,
-  .sun-orbit {
+  .sun-orbit,
+  .orbit-upright {
     animation: none !important;
   }
 

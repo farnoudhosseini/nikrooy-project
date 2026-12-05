@@ -43,12 +43,12 @@ const stars = [
   { top: "54%", start: "51%", size: 2 },
 ];
 
-// farnoudhosseini */ The sun wears a different face in each part of the day.
-const sunByPeriod: Record<DayPeriod, string> = {
+// farnoudhosseini */ The body on the dial changes with the day: a sun by day, a crescent moon at night.
+const skyBodyByPeriod: Record<DayPeriod, string> = {
   morning: "size-6 bg-[#FFD68F] shadow-[0_0_22px_6px_rgb(255_214_143/0.45)]",
   noon: "size-8 bg-[#FFEDB0] shadow-[0_0_30px_9px_rgb(255_237_176/0.5)]",
   evening: "size-7 bg-[#FFB283] shadow-[0_0_24px_7px_rgb(255_178_131/0.42)]",
-  night: "size-6 bg-[#DBE4FA] shadow-[0_0_20px_6px_rgb(219_228_250/0.28)]",
+  night: "size-7 bg-[#E7EEFB] moon-crescent",
 };
 
 // Percent positions are rounded to 2 decimals: the browser reads CSS values back with limited
@@ -71,18 +71,24 @@ function persianTwoDigits(value: number) {
   return value.toLocaleString("fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
 }
 
-// farnoudhosseini */ Sun dial: 12:00 sits at the top and one full turn covers 24 hours. The orb
-// starts at the real time-of-day angle and keeps orbiting like a clock hand.
+// farnoudhosseini */ Sky dial: a twelve-hour clock face, so 12:00 sits at the top and 21:00 lands on
+// the "9" mark exactly like an analogue clock. One body travels it: the sun by day, the crescent
+// moon after dark, starting on the real hour and then orbiting like a clock hand.
 function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
-  // farnoudhosseini */ (minutes - 720) / 4 is ((minutes - 720) / 1440) * 360 simplified: exact
-  // quarter degrees, so the server HTML and the client always agree on the starting angle.
-  const startAngle = (minutes - 12 * 60) / 4;
+  // farnoudhosseini */ 30 exact degrees per hour: the server HTML and the client always agree on the
+  // starting angle, with no floating-point tail between them.
+  const startAngle = (minutes / (12 * 60)) * 360;
   const clock = `${persianTwoDigits(Math.floor(minutes / 60))}:${persianTwoDigits(minutes % 60)}`;
+  const isNight = period === "night";
 
   return (
     <div
       role="img"
-      aria-label={`گردش خورشید در طول شبانه‌روز؛ ساعت ${clock}`}
+      aria-label={
+        isNight
+          ? `گردش ماه در آسمان شب؛ ساعت ${clock}`
+          : `گردش خورشید در طول شبانه‌روز؛ ساعت ${clock}`
+      }
       className="relative mx-auto size-28 shrink-0 md:size-40"
     >
       <span
@@ -111,8 +117,8 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
         <span className="sun-orbit absolute inset-0">
           <span
             className={cn(
-              "absolute left-1/2 top-[6%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height] duration-700 ease-out",
-              sunByPeriod[period],
+              "orbit-upright absolute left-1/2 top-[6%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height] duration-700 ease-out",
+              skyBodyByPeriod[period],
             )}
           />
         </span>
@@ -125,7 +131,7 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
   );
 }
 
-// farnoudhosseini */ Welcome hero: the sky changes by hour and the sun travels the full day circle.
+// farnoudhosseini */ Welcome hero: the sky changes by hour and the sun or moon travels the clock face.
 export function WelcomeHero({
   initialPeriod,
   initialMinutes,
