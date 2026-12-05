@@ -30,8 +30,8 @@ export function BrandLogo({ size = "md", className }: BrandLogoProps) {
           سیمس
         </span>
         {!isSmall ? (
-          <span className="mt-1 hidden text-[10px] font-medium text-neutral-50 sm:block">
-            سامانه مدیریتی
+          <span className="mt-1 hidden whitespace-nowrap text-[9px] font-medium text-neutral-50 sm:block md:text-[10px]">
+            سامانه یکپارچه مدیریت سازمانی
           </span>
         ) : null}
       </span>

@@ -43,12 +43,12 @@ const stars = [
   { top: "54%", start: "51%", size: 2 },
 ];
 
-// farnoudhosseini */ The sun wears a different face in each part of the day.
-const sunByPeriod: Record<DayPeriod, string> = {
+// farnoudhosseini */ The body on the dial changes with the day: a sun by day, a crescent moon at night.
+const skyBodyByPeriod: Record<DayPeriod, string> = {
   morning: "size-6 bg-[#FFD68F] shadow-[0_0_22px_6px_rgb(255_214_143/0.45)]",
   noon: "size-8 bg-[#FFEDB0] shadow-[0_0_30px_9px_rgb(255_237_176/0.5)]",
   evening: "size-7 bg-[#FFB283] shadow-[0_0_24px_7px_rgb(255_178_131/0.42)]",
-  night: "size-6 bg-[#DBE4FA] shadow-[0_0_20px_6px_rgb(219_228_250/0.28)]",
+  night: "size-7 bg-[#E7EEFB] moon-crescent",
 };
 
 // Percent positions are rounded to 2 decimals: the browser reads CSS values back with limited
@@ -71,16 +71,25 @@ function persianTwoDigits(value: number) {
   return value.toLocaleString("fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
 }
 
-// farnoudhosseini */ Sun dial: 12:00 sits at the top and one full turn covers 24 hours.
+// farnoudhosseini */ Sky dial: a twelve-hour clock face, so 12:00 sits at the top and 21:00 lands on
+// the "9" mark exactly like an analogue clock.
 function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
-  const angle = ((minutes - 12 * 60) / (24 * 60)) * 360;
+  const angle = (minutes / (12 * 60)) * 360;
   const radians = ((angle - 90) * Math.PI) / 180;
   const clock = `${persianTwoDigits(Math.floor(minutes / 60))}:${persianTwoDigits(minutes % 60)}`;
+  const isNight = period === "night";
+  // farnoudhosseini */ One body travels the clock face in real time: the sun while it is day and the
+  // moon after dark, each sitting on the hour mark it actually is. 30 degrees per hour.
+  const orbit = 44;
 
   return (
     <div
       role="img"
-      aria-label={`گردش خورشید در طول شبانه‌روز؛ ساعت ${clock}`}
+      aria-label={
+        isNight
+          ? `گردش ماه در آسمان شب؛ ساعت ${clock}`
+          : `گردش خورشید در طول شبانه‌روز؛ ساعت ${clock}`
+      }
       className="relative mx-auto size-28 shrink-0 md:size-40"
     >
       <span
@@ -104,11 +113,11 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
         aria-hidden="true"
         className={cn(
           "absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-[left,top,width,height] duration-700 ease-out",
-          sunByPeriod[period],
+          skyBodyByPeriod[period],
         )}
         style={{
-          left: percent(50 + 44 * Math.cos(radians)),
-          top: percent(50 + 44 * Math.sin(radians)),
+          left: percent(50 + orbit * Math.cos(radians)),
+          top: percent(50 + orbit * Math.sin(radians)),
         }}
       />
 

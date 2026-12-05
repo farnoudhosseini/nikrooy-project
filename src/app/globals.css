@@ -97,6 +97,14 @@
       color 0.22s ease;
   }
 
+  /* farnoudhosseini */ /* Night moon: the crescent is cut by a soft mask instead of an inset shadow,
+     so no colour is ever painted over the sky and the edge stays gentle. */
+  .moon-crescent {
+    -webkit-mask-image: radial-gradient(ellipse 49% 49% at 36% 62%, transparent 0 94%, #000 100%);
+    mask-image: radial-gradient(ellipse 49% 49% at 36% 62%, transparent 0 94%, #000 100%);
+    filter: drop-shadow(0 0 7px rgb(206 226 255 / 0.55));
+  }
+
   /* farnoudhosseini */ /* Inset well for segmented controls: a tint, not another sheet of glass. */
   .glass-well {
     background-color: rgb(16 24 40 / 0.035);

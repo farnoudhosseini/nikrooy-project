@@ -5,11 +5,12 @@ import {
   GraduationCap,
   Headphones,
   Home,
-  LayoutGrid,
   MessageSquare,
   NotebookPen,
+  Package,
   Sparkles,
   Store,
+  UserPlus,
   Users,
   Wallet,
   Wrench,
@@ -30,11 +31,12 @@ export const sidebarNav: NavItem[] = [
   { href: "/panel/assistant", label: "دستیار هوش مصنوعی و تحلیل داده", icon: Sparkles },
 ];
 
-// farnoudhosseini */ The single "خدمات" entry that opens the nested service list.
-export const servicesItem = { label: "خدمات", icon: LayoutGrid };
+// farnoudhosseini */ The single "محصولات" entry that opens the nested product list.
+export const servicesItem = { label: "محصولات", icon: Package };
 
 // farnoudhosseini */ Service tools, revealed inside the nested services panel.
 export const serviceNav: NavItem[] = [
+  { href: "/panel/students", label: "ثبت‌نام دانش‌آموزان", icon: UserPlus },
   { href: "/panel/tools", label: "ابزار آزمون", icon: Wrench },
   { href: "/panel/market", label: "ماز مارکت", icon: Store },
   { href: "/panel/crm", label: "CRM", icon: Users },
@@ -45,6 +47,8 @@ export const serviceNav: NavItem[] = [
 
 // farnoudhosseini */ Header shortcuts mirror the same sections, shortened for the top bar.
 export const headerNav: NavItem[] = [
+  { href: "/panel", label: "صفحه نخست", icon: Home },
+  { href: "/panel/products", label: "محصولات", icon: Package },
   { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
   { href: "/panel/assistant", label: "دستیار هوش مصنوعی", icon: Sparkles },
   { href: "/panel/contact", label: "تماس با ما", icon: Headphones },
