@@ -1,30 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ListTodo, MessageSquare, User } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
-  formatCount,
   formatPersianDate,
   getDayMinutes,
   getDayPeriod,
   greetingByPeriod,
   type DayPeriod,
 } from "@/lib/persian-date";
+import { HeroActivityChart } from "./hero-activity-chart";
+import { HeroStatTile, type HeroStat } from "./hero-stat-tile";
 
-type HeroStat = {
-  label: string;
-  value: number;
-  unit: string;
-  icon: LucideIcon;
-};
+// farnoudhosseini */ Three KPIs only: today's work, tomorrow's work, unread messages. The daily series are
+// placeholders until the schedule and message stores are wired; each headline value is the last point, so a
+// tile never disagrees with its own sparkline.
+const weekLabels = ["۶ روز پیش", "۵ روز پیش", "۴ روز پیش", "۳ روز پیش", "۲ روز پیش", "دیروز", "امروز"];
 
-// farnoudhosseini */ Three counters only: today's work, tomorrow's work, unread messages.
+// farnoudhosseini */ Plan label beside the greeting until billing exposes the real subscription.
+const membershipLabel = "اشتراک الماسی";
+
 const heroStats: HeroStat[] = [
-  { label: "کارهای امروز", value: 0, unit: "کار", icon: ListTodo },
-  { label: "کارهای فردا", value: 0, unit: "کار", icon: CalendarClock },
-  { label: "پیام خوانده‌نشده", value: 0, unit: "پیام", icon: MessageSquare },
+  {
+    label: "کارهای امروز",
+    value: 4,
+    unit: "کار",
+    icon: ListTodo,
+    trend: [7, 6, 8, 5, 6, 6, 4],
+    trendLabels: weekLabels,
+    previous: 6,
+    period: "نسبت به دیروز",
+  },
+  {
+    label: "کارهای فردا",
+    value: 6,
+    unit: "کار",
+    icon: CalendarClock,
+    trend: [3, 4, 4, 5, 5, 5, 6],
+    trendLabels: weekLabels,
+    previous: 5,
+    period: "نسبت به دیروز",
+  },
+  {
+    label: "پیام خوانده‌نشده",
+    value: 3,
+    unit: "پیام",
+    icon: MessageSquare,
+    trend: [7, 6, 4, 5, 4, 4, 3],
+    trendLabels: weekLabels,
+    previous: 4,
+    goodWhen: "down",
+    period: "نسبت به دیروز",
+  },
 ];
 
 // farnoudhosseini */ Fixed star field for the night sky: a calm, static scatter.
@@ -141,7 +169,19 @@ export function WelcomeHero({
 }) {
   const [period, setPeriod] = useState<DayPeriod>(initialPeriod);
   const [minutes, setMinutes] = useState<number>(initialMinutes);
+  const heroRef = useRef<HTMLElement>(null);
   const isNight = period === "night";
+
+  // farnoudhosseini */ The pointer light is painted from two CSS variables, so following the cursor costs
+  // no React render; only the hover opacity is animated.
+  const followPointer = (event: React.PointerEvent<HTMLElement>) => {
+    const element = heroRef.current;
+    if (!element) return;
+
+    const rect = element.getBoundingClientRect();
+    element.style.setProperty("--spot-x", `${event.clientX - rect.left}px`);
+    element.style.setProperty("--spot-y", `${event.clientY - rect.top}px`);
+  };
 
   // farnoudhosseini */ Re-check the clock so the scene moves while the panel stays open.
   useEffect(() => {
@@ -158,8 +198,11 @@ export function WelcomeHero({
 
   return (
     <section
+      ref={heroRef}
+      data-tour="hero"
+      onPointerMove={followPointer}
       className={cn(
-        "rise-in relative isolate flex flex-col justify-between overflow-hidden rounded-2xl p-4 text-white md:min-h-[280px] md:p-6",
+        "group/hero rise-in relative isolate flex flex-col justify-between overflow-hidden rounded-2xl p-4 text-white md:min-h-[280px] md:p-6",
         isNight
           ? "bg-[linear-gradient(155deg,#0d1d3d_0%,#071229_58%,#050b1c_100%)]"
           : "bg-[linear-gradient(155deg,#1559d8_0%,#0a45b8_58%,#073694_100%)]",
@@ -174,6 +217,20 @@ export function WelcomeHero({
             : "bg-[radial-gradient(90%_80%_at_88%_-14%,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0)_62%)]",
         )}
       />
+
+      {/* farnoudhosseini */} {/* Mouse light: a soft white spot follows the pointer and fades in only while
+          the card is hovered, so an idle hero stays flat. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-0 transition-opacity duration-300 group-hover/hero:opacity-100"
+        style={{
+          background:
+            "radial-gradient(340px circle at var(--spot-x, 50%) var(--spot-y, 0%), rgb(255 255 255 / 0.16), transparent 72%)",
+        }}
+      />
+
+      {/* farnoudhosseini */} {/* Faded activity wave: above the hero background, behind every card and the dial. */}
+      <HeroActivityChart />
 
       {isNight
         ? stars.map((star) => (
@@ -199,9 +256,14 @@ export function WelcomeHero({
                 <User className="size-5" strokeWidth={1.7} aria-hidden="true" />
               </span>
               <div>
-                <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">
-                  {greetingByPeriod[period]} کاربر!
-                </h2>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">
+                    {greetingByPeriod[period]}، کاربر!
+                  </h2>
+                  <span className="rounded-full border border-white/20 bg-white/12 px-2 py-0.5 text-[10px] font-medium text-white/85 md:text-[11px]">
+                    {membershipLabel}
+                  </span>
+                </div>
                 <p className="mt-1 text-xs text-white/75 md:text-sm">
                   {isNight ? "برای امشب برنامه‌ای باقی نمانده." : "برای امروز برنامه‌ای باقی نمانده."}
                 </p>
@@ -215,29 +277,9 @@ export function WelcomeHero({
           </div>
 
           <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 md:gap-3">
-            {heroStats.map((stat) => {
-              const Icon = stat.icon;
-
-              return (
-                <li
-                  key={stat.label}
-                  className="flex flex-col gap-1 rounded-xl border border-white/15 bg-white/8 p-3"
-                >
-                  <span className="text-[11px] font-medium leading-5 text-white/80">
-                    {stat.label}
-                  </span>
-                  <div className="flex items-end justify-between gap-2">
-                    <span className="flex items-baseline gap-1">
-                      <span className="text-lg font-bold leading-6">{formatCount(stat.value)}</span>
-                      <span className="text-[11px] text-white/65">{stat.unit}</span>
-                    </span>
-                    <span className="grid size-8 place-items-center rounded-lg bg-white/10 text-white/85">
-                      <Icon className="size-4" strokeWidth={1.7} aria-hidden="true" />
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
+            {heroStats.map((stat) => (
+              <HeroStatTile key={stat.label} stat={stat} />
+            ))}
           </ul>
         </div>
 

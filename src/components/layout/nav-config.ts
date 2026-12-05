@@ -20,6 +20,8 @@ export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  // farnoudhosseini */ A slice of the label painted with the brand gradient; only the sidebar assistant entry uses it.
+  accent?: string;
 };
 
 // farnoudhosseini */ Primary panel information architecture, in sidebar order.
@@ -28,7 +30,7 @@ export const sidebarNav: NavItem[] = [
   { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
   { href: "/panel/checkout", label: "تسویه‌حساب", icon: CreditCard },
   { href: "/panel/wallet", label: "کیف پول", icon: Wallet },
-  { href: "/panel/assistant", label: "دستیار هوش مصنوعی و تحلیل داده", icon: Sparkles },
+  { href: "/panel/assistant", label: "دستیار هوش مصنوعی و تحلیل داده", icon: Sparkles, accent: "هوش مصنوعی" },
 ];
 
 // farnoudhosseini */ The single "محصولات" entry that opens the nested product list.
@@ -44,6 +46,10 @@ export const serviceNav: NavItem[] = [
   { href: "/panel/planner", label: "برنامه‌نگار", icon: NotebookPen },
   { href: "/panel/study-planning", label: "برنامه‌ریزی تحصیلی", icon: GraduationCap },
 ];
+
+// farnoudhosseini */ The header submenu shows the four headline modules; the products page lists all of
+// them, which is what the "view all" entry in that row leads to.
+export const featuredServiceNav: NavItem[] = serviceNav.slice(0, 4);
 
 // farnoudhosseini */ Header shortcuts mirror the same sections, shortened for the top bar.
 export const headerNav: NavItem[] = [

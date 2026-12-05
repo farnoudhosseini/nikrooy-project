@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Bell, CheckCheck, CheckCircle2, Info, Plus, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNotifications } from "@/lib/notifications/notification-provider";
@@ -36,6 +36,9 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // farnoudhosseini */ Drag origin and latest delta live in a ref so async state updates never read a cleared origin.
   const dragStart = useRef<{ id: string; x: number; delta: number } | null>(null);
+  const dragEnd = useRef<(() => void) | null>(null);
+  // farnoudhosseini */ A swipe ends with a click; the tap that follows must not also mark the item read.
+  const dragged = useRef(false);
 
   // farnoudhosseini */ Outside press, Escape and navigation close the panel and collapse the deck.
   useDismiss(open, containerRef, () => {
@@ -48,20 +51,45 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
     setDragX(({ [id]: _removed, ...rest }) => rest);
   };
 
+  // farnoudhosseini */ Any point of a card is a grip except the dismiss control; the move is tracked on the
+  // window so a fast swipe keeps following the pointer after it leaves the card.
   const startDrag = (id: string) => (event: React.PointerEvent<HTMLLIElement>) => {
-    // farnoudhosseini */ Ignore presses on buttons; pointer capture would swallow their click.
-    if ((event.target as HTMLElement).closest("button")) return;
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest("[data-no-drag]")) return;
+
     dragStart.current = { id, x: event.clientX, delta: 0 };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
+    dragged.current = false;
 
-  const moveDrag = (event: React.PointerEvent<HTMLLIElement>) => {
-    const start = dragStart.current;
-    if (!start) return;
+    const onMove = (moveEvent: PointerEvent) => {
+      const start = dragStart.current;
+      if (!start) return;
 
-    start.delta = event.clientX - start.x;
-    const { id, delta } = start;
-    setDragX((previous) => (previous[id] === delta ? previous : { ...previous, [id]: delta }));
+      start.delta = moveEvent.clientX - start.x;
+      if (Math.abs(start.delta) > 8) dragged.current = true;
+
+      const { delta } = start;
+      setDragX((previous) => (previous[id] === delta ? previous : { ...previous, [id]: delta }));
+    };
+
+    const onUp = () => {
+      dragEnd.current?.();
+      dragEnd.current = null;
+
+      const swiped = dragged.current;
+      endDrag();
+      if (swiped) window.setTimeout(() => (dragged.current = false), 0);
+    };
+
+    dragEnd.current?.();
+    dragEnd.current = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
   };
 
   const endDrag = () => {
@@ -78,6 +106,13 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
 
     setDragX((previous) => ({ ...previous, [id]: 0 }));
   };
+
+  const selectItem = (id: string) => {
+    if (dragged.current) return;
+    markRead(id);
+  };
+
+  useEffect(() => () => dragEnd.current?.(), []);
 
   const visibleItems = expanded ? items : items.slice(0, maxVisible);
 
@@ -159,11 +194,9 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
                   offset={0}
                   stacked={false}
                   dragOffset={dragX[item.id] ?? 0}
-                  onSelect={() => markRead(item.id)}
+                  onSelect={() => selectItem(item.id)}
                   onDismiss={() => removeItem(item.id)}
                   onPointerDown={startDrag(item.id)}
-                  onPointerMove={moveDrag}
-                  onPointerUp={endDrag}
                 />
               ))}
             </ul>
@@ -177,11 +210,9 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
                   stacked
                   depth={index}
                   dragOffset={dragX[item.id] ?? 0}
-                  onSelect={() => markRead(item.id)}
+                  onSelect={() => selectItem(item.id)}
                   onDismiss={() => removeItem(item.id)}
                   onPointerDown={startDrag(item.id)}
-                  onPointerMove={moveDrag}
-                  onPointerUp={endDrag}
                 />
               ))}
             </ul>
@@ -201,8 +232,6 @@ type NotificationCardProps = {
   onSelect: () => void;
   onDismiss: () => void;
   onPointerDown: (event: React.PointerEvent<HTMLLIElement>) => void;
-  onPointerMove: (event: React.PointerEvent<HTMLLIElement>) => void;
-  onPointerUp: () => void;
 };
 
 // farnoudhosseini */ One notification surface: glass card, kind chip, unread dot, dismiss, and
@@ -216,8 +245,6 @@ function NotificationCard({
   onSelect,
   onDismiss,
   onPointerDown,
-  onPointerMove,
-  onPointerUp,
 }: NotificationCardProps) {
   const { chip, Icon } = kindStyles[item.kind];
   const unread = !item.readAt;
@@ -225,9 +252,6 @@ function NotificationCard({
   return (
     <li
       onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
       style={{
         transform: stacked
           ? `translate3d(${dragOffset}px, ${offset}px, 0) scale(${1 - depth * 0.04})`
@@ -239,9 +263,7 @@ function NotificationCard({
         "rounded-xl border border-neutral-8 bg-white p-3 shadow-[0_1px_2px_rgb(16_24_40/0.06)]",
         "touch-pan-y transition-[transform,opacity,background-color] duration-300 ease-out",
         stacked ? "absolute inset-x-0 top-0" : "",
-        "cursor-grab active:cursor-grabbing",
-        dragOffset !== 0 && "bg-white",
-        unread && "border-primary-20/80",
+        "cursor-grab select-none active:cursor-grabbing",
       )}
     >
       <div className="flex items-start justify-between gap-2">
@@ -281,6 +303,7 @@ function NotificationCard({
           ) : null}
           <button
             type="button"
+            data-no-drag=""
             onClick={onDismiss}
             aria-label="حذف اعلان"
             className="rounded-md p-1 text-neutral-30 transition hover:bg-neutral-4 hover:text-neutral-70"

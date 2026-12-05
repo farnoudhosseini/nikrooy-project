@@ -4,6 +4,7 @@ import { MessagesCard } from "@/components/panel/messages-card";
 import { PageHeader } from "@/components/panel/page-header";
 import { ScheduleCard } from "@/components/panel/schedule-card";
 import { WelcomeHero } from "@/components/panel/welcome-hero";
+import { WelcomeTour } from "@/components/tour/welcome-tour";
 import { getDayMinutes, getDayPeriod } from "@/lib/persian-date";
 
 export const metadata: Metadata = {
@@ -34,6 +35,9 @@ export default function PanelHomePage() {
       <MessagesCard />
 
       <ScheduleCard />
+
+      {/* farnoudhosseini */} {/* Client island: the tour decides on its own whether to greet this visitor. */}
+      <WelcomeTour />
     </div>
   );
 }

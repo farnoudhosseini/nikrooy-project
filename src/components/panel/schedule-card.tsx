@@ -8,7 +8,7 @@ import { ScheduleTabs } from "./schedule-tabs";
 // farnoudhosseini */ "My schedule" card: day tabs plus a link to the full calendar.
 export function ScheduleCard() {
   return (
-    <Card className="p-4 md:p-5">
+    <Card data-tour="schedule" className="p-4 md:p-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <IconTile tone="primary">

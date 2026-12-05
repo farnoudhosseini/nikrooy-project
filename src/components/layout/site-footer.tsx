@@ -1,5 +1,12 @@
 import Link from "next/link";
+import { AvatarStack, type AvatarStackItem } from "@/components/ui/avatar-stack";
 import { BrandLogo } from "./brand-logo";
+
+// farnoudhosseini */ The two people behind the panel; hovering an avatar names the role.
+const team: AvatarStackItem[] = [
+  { id: "founder", src: "/team/founder.webp", alt: "بنیانگذار سیمس", role: "Founder" },
+  { id: "developer", src: "/team/developer.webp", alt: "توسعه‌دهنده سیمس", role: "Developer" },
+];
 
 const footerLinks = [
   { href: "/panel/contact", label: "تماس با ما" },
@@ -15,6 +22,11 @@ export function SiteFooter() {
         <div className="flex items-center gap-3">
           <BrandLogo size="sm" className="[&>span:last-child]:hidden sm:[&>span:last-child]:flex" />
           <span className="text-xs text-neutral-50">© ۱۴۰۵ — تمامی حقوق محفوظ است.</span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <AvatarStack avatars={team} size="md" overlap="md" label="اعضای تیم سیمس" />
+          <span className="text-[11px] text-neutral-50">تیم سیمس</span>
         </div>
 
         <nav aria-label="ناوبری پایین صفحه" className="flex flex-wrap items-center gap-x-5 gap-y-2">

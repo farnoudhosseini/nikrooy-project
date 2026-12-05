@@ -3,15 +3,15 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { CalendarDays, Clock, MapPin, Plus } from "lucide-react";
+import { AnimatedTabs, type TabItem } from "@/components/ui/animated-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
-import { cn } from "@/lib/cn";
 import { toPersianDigits } from "@/lib/persian-date";
 
 type DayKey = "today" | "tomorrow";
 
-const tabs: { key: DayKey; label: string }[] = [
-  { key: "today", label: "امروز" },
-  { key: "tomorrow", label: "فردا" },
+const dayTabs: TabItem[] = [
+  { id: "today", label: "امروز" },
+  { id: "tomorrow", label: "فردا" },
 ];
 
 // farnoudhosseini */ Empty copy per day until schedule data is wired.
@@ -82,33 +82,14 @@ export function ScheduleTabs() {
   return (
     <div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div
-          role="tablist"
-          aria-label="برنامه روزانه"
-          className="glass-well flex flex-1 gap-1 rounded-xl p-1"
-        >
-          {tabs.map((tab) => {
-            const isActive = tab.key === active;
-
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => switchDay(tab.key)}
-                className={cn(
-                  "h-9 flex-1 rounded-lg text-sm transition-colors",
-                  isActive
-                    ? "bg-white font-medium text-primary-60 shadow-[0_1px_2px_rgb(16_24_40/0.06)]"
-                    : "text-neutral-50 hover:text-neutral-70",
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        <AnimatedTabs
+          tabs={dayTabs}
+          activeTab={active}
+          onChange={(id) => switchDay(id as DayKey)}
+          renderContent={false}
+          ariaLabel="برنامه روزانه"
+          className="flex-1"
+        />
 
         <button
           type="button"

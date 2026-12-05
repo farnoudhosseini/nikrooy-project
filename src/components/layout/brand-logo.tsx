@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
 type BrandLogoProps = {
@@ -5,21 +6,21 @@ type BrandLogoProps = {
   className?: string;
 };
 
-// farnoudhosseini */ Monogram tile plus the product name, so the header reads as a full brand lockup.
+// farnoudhosseini */ Brand mark plus the product name, so the header reads as a full brand lockup.
+// The mark is a transparent PNG; its own aspect ratio sets the width for each height step.
 export function BrandLogo({ size = "md", className }: BrandLogoProps) {
   const isSmall = size === "sm";
 
   return (
     <span className={cn("flex items-center gap-2", className)}>
-      <span
-        className={cn(
-          "accent-fill grid shrink-0 place-items-center rounded-xl font-extrabold leading-none text-white",
-          isSmall ? "size-8 text-base" : "size-9 text-lg md:size-10 md:text-xl",
-        )}
-        aria-hidden="true"
-      >
-        S
-      </span>
+      <Image
+        src="/brand/sims-mark.png"
+        alt=""
+        width={320}
+        height={204}
+        priority
+        className={cn("w-auto shrink-0 object-contain", isSmall ? "h-8" : "h-9 md:h-10")}
+      />
       <span className="flex flex-col leading-none">
         <span
           className={cn(

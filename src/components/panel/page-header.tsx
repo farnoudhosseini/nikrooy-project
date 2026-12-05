@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { CircleHelp } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { TourStartButton } from "./tour-start-button";
 
 type PageHeaderProps = {
   title: string;
@@ -30,13 +30,7 @@ export function PageHeader({ title, subtitle, icon: Icon, className }: PageHeade
         </div>
       </div>
 
-      <button
-        type="button"
-        className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-50 transition hover:bg-white/60 hover:text-neutral-80"
-      >
-        <CircleHelp className="size-4" strokeWidth={1.7} aria-hidden="true" />
-        راهنما
-      </button>
+      <TourStartButton />
     </section>
   );
 }
