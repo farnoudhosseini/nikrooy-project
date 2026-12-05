@@ -5,6 +5,7 @@ import type { FormEvent } from "react";
 import { CalendarDays, Clock, MapPin, Plus } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
+import { toPersianDigits } from "@/lib/persian-date";
 
 type DayKey = "today" | "tomorrow";
 
@@ -19,6 +20,7 @@ const emptyTitles: Record<DayKey, string> = {
   tomorrow: "برای فردا برنامه‌ای ثبت نشده است",
 };
 
+// farnoudhosseini */ Local entries live in memory only until the schedule backend lands.
 type Plan = {
   id: string;
   day: DayKey;
@@ -63,7 +65,8 @@ export function ScheduleTabs() {
     setPlans((current) => [
       ...current,
       {
-        id: `${Date.now()}-${current.length}`,
+        // farnoudhosseini */ UUID ids: rapid consecutive adds can never collide on a React key.
+        id: crypto.randomUUID(),
         day: active,
         title,
         start: draft.start,
@@ -223,8 +226,8 @@ export function ScheduleTabs() {
                   {plan.start ? (
                     <span className="flex items-center gap-1 rounded-full bg-primary-4 px-2.5 py-1 text-[11px] font-medium text-primary-60">
                       <Clock className="size-3" strokeWidth={1.9} aria-hidden="true" />
-                      {plan.start}
-                      {plan.end ? ` تا ${plan.end}` : ""}
+                      {toPersianDigits(plan.start)}
+                      {plan.end ? ` تا ${toPersianDigits(plan.end)}` : ""}
                     </span>
                   ) : null}
                 </div>

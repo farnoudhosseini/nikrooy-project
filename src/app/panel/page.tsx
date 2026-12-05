@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   title: "صفحه مدیریت",
 };
 
+// farnoudhosseini */ The hero clock and the date chip resolve per request; static prerendering
+// would freeze them at build time and flash the wrong scene until hydration.
+export const dynamic = "force-dynamic";
+
 // farnoudhosseini */ Personal page: header card, welcome hero, messages, schedule.
 export default function PanelHomePage() {
   // farnoudhosseini */ Resolved per request so the hero scene matches the current hour on first paint.

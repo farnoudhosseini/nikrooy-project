@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Bell, ChevronDown, Coins, LifeBuoy, LogOut, Moon, User } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useDismiss } from "@/lib/hooks/use-dismiss";
 import { cn } from "@/lib/cn";
 
 type AccountItem = {
@@ -26,33 +26,9 @@ const accountItems: AccountItem[] = [
 export function UserMenu() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
 
-  // farnoudhosseini */ Navigating always dismisses the menu.
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
-  // farnoudhosseini */ Outside press and Escape close the menu while it is open.
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  // farnoudhosseini */ Outside press, Escape and navigation all dismiss the menu.
+  useDismiss(open, containerRef, () => setOpen(false));
 
   return (
     <div ref={containerRef} className="relative">

@@ -115,9 +115,24 @@
   }
 }
 
+/* farnoudhosseini */ /* One visible lap per minute: the hero orb sweeps around its dial like a
+   clock hand, starting from the real time-of-day angle set inline on the parent. */
+@keyframes sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @layer utilities {
   .rise-in {
     animation: rise-in 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  .sun-orbit {
+    animation: sun-spin 60s linear infinite;
   }
 
   /* farnoudhosseini */ /* Brand accent for the selected navigation segment: one static blue gradient. */
@@ -126,9 +141,11 @@
   }
 }
 
-/* farnoudhosseini */ /* The remaining motion is a short entrance, so it is fully disabled on request. */
+/* farnoudhosseini */ /* The remaining motion is a short entrance and the dial orbit, so both are
+   fully disabled on request. */
 @media (prefers-reduced-motion: reduce) {
-  .rise-in {
+  .rise-in,
+  .sun-orbit {
     animation: none !important;
   }
 

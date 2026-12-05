@@ -71,7 +71,8 @@ export function MobileNav({ children, className }: MobileNavProps) {
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {/* farnoudhosseini */} {/* overscroll-contain keeps the drawer scroll from chaining into the page. */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
       </div>
     </div>
   );

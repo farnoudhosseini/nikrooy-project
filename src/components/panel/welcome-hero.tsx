@@ -71,10 +71,12 @@ function persianTwoDigits(value: number) {
   return value.toLocaleString("fa-IR", { minimumIntegerDigits: 2, useGrouping: false });
 }
 
-// farnoudhosseini */ Sun dial: 12:00 sits at the top and one full turn covers 24 hours.
+// farnoudhosseini */ Sun dial: 12:00 sits at the top and one full turn covers 24 hours. The orb
+// starts at the real time-of-day angle and keeps orbiting like a clock hand.
 function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
-  const angle = ((minutes - 12 * 60) / (24 * 60)) * 360;
-  const radians = ((angle - 90) * Math.PI) / 180;
+  // farnoudhosseini */ (minutes - 720) / 4 is ((minutes - 720) / 1440) * 360 simplified: exact
+  // quarter degrees, so the server HTML and the client always agree on the starting angle.
+  const startAngle = (minutes - 12 * 60) / 4;
   const clock = `${persianTwoDigits(Math.floor(minutes / 60))}:${persianTwoDigits(minutes % 60)}`;
 
   return (
@@ -100,17 +102,21 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
         />
       ))}
 
+      {/* farnoudhosseini */} {/* Outer wrapper anchors the real clock angle; the inner one spins. */}
       <span
         aria-hidden="true"
-        className={cn(
-          "absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-[left,top,width,height] duration-700 ease-out",
-          sunByPeriod[period],
-        )}
-        style={{
-          left: percent(50 + 44 * Math.cos(radians)),
-          top: percent(50 + 44 * Math.sin(radians)),
-        }}
-      />
+        className="absolute inset-0"
+        style={{ transform: `rotate(${startAngle}deg)` }}
+      >
+        <span className="sun-orbit absolute inset-0">
+          <span
+            className={cn(
+              "absolute left-1/2 top-[6%] -translate-x-1/2 -translate-y-1/2 rounded-full transition-[width,height] duration-700 ease-out",
+              sunByPeriod[period],
+            )}
+          />
+        </span>
+      </span>
 
       <span className="absolute inset-0 grid place-items-center text-[11px] font-semibold text-white/60 md:text-xs">
         {clock}

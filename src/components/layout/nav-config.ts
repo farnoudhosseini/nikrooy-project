@@ -62,3 +62,21 @@ export const secondarySectionTitles: Record<string, string> = {
   theme: "پوسته و ظاهر",
   logout: "خروج از حساب",
 };
+
+// farnoudhosseini */ Longest-prefix match: a parent entry is never marked active on a child route,
+// and the personal page only matches exactly so /panel does not shadow its own children.
+export function findActiveNavItem(items: NavItem[], pathname: string): NavItem | undefined {
+  let match: NavItem | undefined;
+
+  for (const item of items) {
+    const isMatch =
+      pathname === item.href ||
+      (item.href !== "/panel" && pathname.startsWith(`${item.href}/`));
+
+    if (isMatch && (!match || item.href.length > match.href.length)) {
+      match = item;
+    }
+  }
+
+  return match;
+}

@@ -90,7 +90,8 @@ const simulatedTemplates: Omit<NotificationItem, "id" | "createdAt" | "readAt">[
 
 export function createSimulatedNotification(index: number, now: Date = new Date()): NotificationItem {
   const createdAt = now.toISOString();
-  const id = `ntf-${now.getTime()}`;
+  // farnoudhosseini */ UUID ids: two quick taps inside the same millisecond must never collide.
+  const id = `ntf-${crypto.randomUUID()}`;
   const template = simulatedTemplates[index % simulatedTemplates.length];
 
   if (!template) {

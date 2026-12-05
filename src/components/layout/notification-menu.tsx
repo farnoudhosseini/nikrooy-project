@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AlertCircle, Bell, CheckCheck, CheckCircle2, Info, Plus, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useNotifications } from "@/lib/notifications/notification-provider";
 import { formatNotificationTime } from "@/lib/notifications/format";
 import type { NotificationItem, NotificationKind } from "@/lib/notifications/types";
+import { useDismiss } from "@/lib/hooks/use-dismiss";
 import { cn } from "@/lib/cn";
 
 const kindStyles: Record<NotificationKind, { chip: string; Icon: LucideIcon }> = {
@@ -18,6 +19,8 @@ const kindStyles: Record<NotificationKind, { chip: string; Icon: LucideIcon }> =
 const maxVisible = 3;
 const stackOffset = 12;
 const dismissThreshold = 64;
+
+const faNumber = (value: number) => value.toLocaleString("fa-IR");
 
 type NotificationMenuProps = {
   className?: string;
@@ -34,32 +37,11 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
   // farnoudhosseini */ Drag origin and latest delta live in a ref so async state updates never read a cleared origin.
   const dragStart = useRef<{ id: string; x: number; delta: number } | null>(null);
 
-  // farnoudhosseini */ Outside press and Escape close the panel and collapse the deck again.
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
-        setExpanded(false);
-      }
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        setExpanded(false);
-      }
-    };
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
+  // farnoudhosseini */ Outside press, Escape and navigation close the panel and collapse the deck.
+  useDismiss(open, containerRef, () => {
+    setOpen(false);
+    setExpanded(false);
+  });
 
   const removeItem = (id: string) => {
     dismiss(id);
@@ -98,7 +80,6 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
   };
 
   const visibleItems = expanded ? items : items.slice(0, maxVisible);
-  const faCount = (value: number) => value.toLocaleString("fa-IR");
 
   return (
     <div ref={containerRef} className={cn("relative", className)}>
@@ -108,7 +89,7 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
           setOpen((value) => !value);
           setExpanded(false);
         }}
-        aria-label={unreadCount > 0 ? `اعلان‌ها، ${faCount(unreadCount)} خوانده‌نشده` : "اعلان‌ها"}
+        aria-label={unreadCount > 0 ? `اعلان‌ها، ${faNumber(unreadCount)} خوانده‌نشده` : "اعلان‌ها"}
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
@@ -119,7 +100,7 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
         <Bell className="size-4.5" strokeWidth={1.7} aria-hidden="true" />
         {unreadCount > 0 ? (
           <span className="absolute -top-0.5 end-0 grid min-w-4 place-items-center rounded-full bg-error px-1 text-[10px] font-bold text-white ring-2 ring-white/80">
-            {faCount(unreadCount)}
+            {faNumber(unreadCount)}
           </span>
         ) : null}
       </button>
@@ -133,7 +114,7 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
           <header className="flex items-center justify-between gap-2 px-1 pb-2">
             <span className="flex items-center gap-1.5 text-xs font-medium text-neutral-50">
               <Bell className="size-3.5 text-neutral-40" strokeWidth={1.8} aria-hidden="true" />
-              اعلان‌ها ({faCount(unreadCount)})
+              اعلان‌ها ({faNumber(unreadCount)})
             </span>
             <span className="flex items-center gap-1">
               <button
@@ -170,7 +151,7 @@ export function NotificationMenu({ className }: NotificationMenuProps) {
               اعلان جدیدی ندارید
             </p>
           ) : expanded ? (
-            <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+            <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto overscroll-contain">
               {visibleItems.map((item) => (
                 <NotificationCard
                   key={item.id}
@@ -294,12 +275,9 @@ function NotificationCard({
         </button>
 
         <span className="flex shrink-0 items-center gap-0.5">
+          {/* farnoudhosseini */} {/* Decorative unread dot; the state itself is conveyed by the title weight. */}
           {unread ? (
-            <span
-              aria-label="خوانده‌نشده"
-              className="me-0.5 size-1.5 rounded-full bg-primary-60"
-              role="img"
-            />
+            <span aria-hidden="true" className="me-0.5 size-1.5 rounded-full bg-primary-60" />
           ) : null}
           <button
             type="button"

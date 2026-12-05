@@ -57,3 +57,10 @@ export const greetingByPeriod: Record<DayPeriod, string> = {
 export function formatCount(value: number): string {
   return value.toLocaleString("fa-IR");
 }
+
+const FA_DIGITS = "۰۱۲۳۴۵۶۷۸۹";
+
+// farnoudhosseini */ Renders inline Latin strings (e.g. time inputs) with Persian digits.
+export function toPersianDigits(value: string): string {
+  return value.replace(/\d/g, (digit) => FA_DIGITS[Number(digit)] ?? digit);
+}

@@ -3,15 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/cn";
-import { headerNav } from "./nav-config";
+import { findActiveNavItem, headerNav } from "./nav-config";
 
 // farnoudhosseini */ Header shortcuts in a quiet pill capsule; the selected segment is a solid blue chip.
 export function HeaderNav() {
   const pathname = usePathname();
-  // farnoudhosseini */ Longest matching route wins, so a parent shortcut is not marked on a child section.
-  const activeHref = [...headerNav]
-    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
-    .sort((a, b) => b.href.length - a.href.length)[0]?.href;
+  // farnoudhosseini */ One shared longest-prefix rule keeps header and sidebar states consistent.
+  const activeHref = findActiveNavItem(headerNav, pathname)?.href;
 
   return (
     <nav
