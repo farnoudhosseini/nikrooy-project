@@ -1,5 +1,6 @@
 // farnoudhosseini */ Seed data of the registration module. It is written to local storage on first
 // load, which keeps the demo consistent while the API does not exist yet.
+import { defaultPaymentColumns, defaultStudentColumns } from "./columns";
 import { defaultExcelColumns } from "./export";
 import type {
   PaymentDocument,
@@ -22,6 +23,7 @@ export function emptyPayment(method: PaymentMethod = "cash"): PaymentDocument {
     checkNumber: "",
     receiptDataUrl: "",
     receiptName: "",
+    collected: false,
   };
 }
 
@@ -44,6 +46,9 @@ export const defaultSettings: RegistrationSettings = {
     ].join("\n\n"),
   },
   excelColumns: defaultExcelColumns(),
+  staffName: "کاربر پنل",
+  studentColumns: defaultStudentColumns(),
+  paymentColumns: defaultPaymentColumns(),
   accounts: [
     {
       id: "acc-mellat",
@@ -72,9 +77,11 @@ export const seedRegistrations: StudentRegistration[] = [
     birthDate: "1390/02/14",
     school: "دبیرستان فرزانگان",
     nationalCode: "0012345679",
+    studentPhone: "09120001122",
     fatherPhone: "09121234567",
     motherPhone: "09127654321",
     referrer: "خانم احمدی",
+    registrar: "کاربر پنل",
     productId: "p-radical-9",
     rulesVersion: 3,
     rulesAcceptedAt: "1405/09/02",
@@ -90,6 +97,7 @@ export const seedRegistrations: StudentRegistration[] = [
         terminalName: "کارتخوان دفتر",
         trackingNumber: "984521",
         receiptName: "receipt-984521.jpg",
+        collected: true,
       },
       {
         ...emptyPayment("check"),
@@ -101,6 +109,7 @@ export const seedRegistrations: StudentRegistration[] = [
         branch: "شعبهٔ مرکزی",
         checkNumber: "458721",
         receiptName: "check-458721.jpg",
+        collected: false,
       },
     ],
   },
@@ -113,9 +122,11 @@ export const seedRegistrations: StudentRegistration[] = [
     birthDate: "1389/11/03",
     school: "دبیرستان شهید بهشتی",
     nationalCode: "0023456781",
+    studentPhone: "09350004455",
     fatherPhone: "09351112233",
     motherPhone: "",
     referrer: "آقای رستمی",
+    registrar: "م. رحیمی",
     productId: "p-tajrobi-10",
     rulesVersion: 3,
     rulesAcceptedAt: "1405/09/11",
@@ -142,9 +153,11 @@ export const seedRegistrations: StudentRegistration[] = [
     birthDate: "1388/06/22",
     school: "دبیرستان نمونه پروین",
     nationalCode: "0034567892",
+    studentPhone: "",
     fatherPhone: "09121556688",
     motherPhone: "09124443322",
     referrer: "",
+    registrar: "کاربر پنل",
     productId: "p-jame-12",
     rulesVersion: 2,
     rulesAcceptedAt: "1405/08/19",
@@ -169,9 +182,11 @@ export const seedRegistrations: StudentRegistration[] = [
     birthDate: "1390/09/05",
     school: "دبیرستان علوی",
     nationalCode: "0045678913",
+    studentPhone: "09190006677",
     fatherPhone: "09197778899",
     motherPhone: "",
     referrer: "خانم موسوی",
+    registrar: "م. رحیمی",
     productId: "p-radical-9",
     rulesVersion: 3,
     rulesAcceptedAt: "1405/09/14",

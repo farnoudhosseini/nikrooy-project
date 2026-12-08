@@ -1,15 +1,24 @@
 // farnoudhosseini */ The Excel export: a catalog of the columns the panel can print, the default set and
 // the CSV writer. The chosen columns live in the registration settings so they are customised, not fixed.
-import { jalaliValue } from "@/lib/jalali";
+import { formatJalali, jalaliValue } from "@/lib/jalali";
+import { enabledPaymentColumns } from "./columns";
 import type { RegistrationRow } from "./filter";
 import { paymentMethodLabels } from "./format";
-import type { ExcelColumn, ExcelColumnKey, RegistrationSettings } from "./types";
+import type {
+  ExcelColumn,
+  ExcelColumnKey,
+  PaymentColumnKey,
+  PaymentDocument,
+  RegistrationSettings,
+  StudentRegistration,
+} from "./types";
 
 export const excelColumnCatalog: { key: ExcelColumnKey; label: string }[] = [
-  { key: "studentNumber", label: "شماره دانش‌آموز" },
+  { key: "studentNumber", label: "کد دانش‌آموزی" },
   { key: "firstName", label: "نام" },
   { key: "lastName", label: "نام خانوادگی" },
   { key: "nationalCode", label: "کد ملی" },
+  { key: "studentPhone", label: "شماره همراه دانش‌آموز" },
   { key: "product", label: "محصول" },
   { key: "price", label: "قیمت" },
   { key: "paid", label: "پرداخت‌شده" },
@@ -18,9 +27,10 @@ export const excelColumnCatalog: { key: ExcelColumnKey; label: string }[] = [
   { key: "fatherName", label: "نام پدر" },
   { key: "birthDate", label: "تاریخ تولد" },
   { key: "school", label: "مدرسه" },
-  { key: "fatherPhone", label: "شماره پدر" },
-  { key: "motherPhone", label: "شماره مادر" },
+  { key: "fatherPhone", label: "شماره همراه پدر" },
+  { key: "motherPhone", label: "شماره همراه مادر" },
   { key: "referrer", label: "نام معرف" },
+  { key: "registrar", label: "مسئول ثبت‌نام" },
   { key: "createdAt", label: "تاریخ ثبت" },
   { key: "rulesVersion", label: "نسخهٔ قوانین" },
   { key: "checkNumbers", label: "شمارهٔ چک‌ها" },
@@ -65,6 +75,8 @@ export function exportValue(key: ExcelColumnKey, row: RegistrationRow, settings:
       return registration.lastName;
     case "nationalCode":
       return registration.nationalCode;
+    case "studentPhone":
+      return registration.studentPhone;
     case "product":
       return product?.title ?? "";
     case "price":
@@ -87,6 +99,8 @@ export function exportValue(key: ExcelColumnKey, row: RegistrationRow, settings:
       return registration.motherPhone;
     case "referrer":
       return registration.referrer;
+    case "registrar":
+      return registration.registrar;
     case "createdAt":
       return jalaliValue(new Date(registration.createdAt));
     case "rulesVersion":
@@ -132,14 +146,12 @@ function escapeCell(value: string): string {
 
 // farnoudhosseini */ A UTF-8 BOM in front of the CSV is what makes Excel show Persian text correctly.
 // Returns the file name so the caller can tell the user what was downloaded.
-export function downloadExcel(rows: RegistrationRow[], settings: RegistrationSettings | null): string | null {
-  const table = buildExportTable(rows, settings);
+function writeCsv(table: ExportTable, fileName: string): string | null {
   if (table.headers.length === 0) return null;
 
   const csv = [table.headers, ...table.body].map((line) => line.map(escapeCell).join(",")).join("\r\n");
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
-  const fileName = `students-${jalaliValue().replace(/\//g, "-")}.csv`;
 
   const link = document.createElement("a");
   link.href = url;
@@ -150,4 +162,78 @@ export function downloadExcel(rows: RegistrationRow[], settings: RegistrationSet
   URL.revokeObjectURL(url);
 
   return fileName;
+}
+
+export function downloadExcel(rows: RegistrationRow[], settings: RegistrationSettings | null): string | null {
+  return writeCsv(buildExportTable(rows, settings), `students-${jalaliValue().replace(/\//g, "-")}.csv`);
+}
+
+// farnoudhosseini */ The financial documents have their own export, driven by the same personalization as
+// the list: one row per cheque, receipt or card payment instead of one row per student.
+function paymentExportValue(
+  key: PaymentColumnKey,
+  payment: PaymentDocument,
+  registration: StudentRegistration,
+  settings: RegistrationSettings | null,
+): string {
+  const account =
+    key === "account" || key === "branch"
+      ? (settings?.accounts.find((item) => item.id === payment.accountId) ?? null)
+      : null;
+
+  switch (key) {
+    case "method":
+      return paymentMethodLabels[payment.method];
+    case "amount":
+      return String(payment.amount);
+    case "checkNumber":
+      return payment.checkNumber;
+    case "trackingNumber":
+      return payment.trackingNumber;
+    case "dueDate":
+      return payment.dueDate ? formatJalali(payment.dueDate) : "";
+    case "sourceBank":
+      return payment.sourceBank;
+    case "branch":
+      return payment.branch || account?.branch || "";
+    case "account":
+      return account ? account.bank : "";
+    case "terminalName":
+      return payment.terminalName;
+    case "receiptName":
+      return payment.receiptName;
+    case "collected":
+      return payment.collected ? "وصول‌شده" : "وصول‌نشده";
+    default:
+      return registration.studentNumber;
+  }
+}
+
+export function buildPaymentExportTable(
+  rows: RegistrationRow[],
+  settings: RegistrationSettings | null,
+): ExportTable {
+  const columns = enabledPaymentColumns(settings).filter((column) => column.key !== "receiptImage");
+
+  return {
+    headers: ["دانش‌آموز", "کد دانش‌آموزی", "مسئول ثبت‌نام", ...columns.map((column) => column.label)],
+    body: rows.flatMap(({ registration, matchedPayments }) =>
+      (matchedPayments.length > 0 ? matchedPayments : registration.payments).map((payment) => [
+        `${registration.firstName} ${registration.lastName}`.trim(),
+        registration.studentNumber,
+        registration.registrar,
+        ...columns.map((column) => paymentExportValue(column.key, payment, registration, settings)),
+      ]),
+    ),
+  };
+}
+
+export function downloadPaymentsExcel(
+  rows: RegistrationRow[],
+  settings: RegistrationSettings | null,
+): string | null {
+  return writeCsv(
+    buildPaymentExportTable(rows, settings),
+    `financial-documents-${jalaliValue().replace(/\//g, "-")}.csv`,
+  );
 }

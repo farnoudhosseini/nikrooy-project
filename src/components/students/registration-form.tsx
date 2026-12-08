@@ -58,9 +58,11 @@ type FormState = {
   birthDate: string;
   school: string;
   nationalCode: string;
+  studentPhone: string;
   fatherPhone: string;
   motherPhone: string;
   referrer: string;
+  registrar: string;
   productId: string;
 };
 
@@ -92,9 +94,11 @@ function initialForm(): FormState {
     birthDate: todayValue(),
     school: "",
     nationalCode: "",
+    studentPhone: "",
     fatherPhone: "",
     motherPhone: "",
     referrer: "",
+    registrar: "",
     productId: "",
   };
 }
@@ -109,9 +113,11 @@ function formFromRegistration(registration: StudentRegistration): FormState {
     birthDate: registration.birthDate,
     school: registration.school,
     nationalCode: registration.nationalCode,
+    studentPhone: registration.studentPhone,
     fatherPhone: registration.fatherPhone,
     motherPhone: registration.motherPhone,
     referrer: registration.referrer,
+    registrar: registration.registrar,
     productId: registration.productId,
   };
 }
@@ -157,6 +163,8 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
       setStudentNumber(number);
       setForm((previous) => ({
         ...previous,
+        // farnoudhosseini */ Whoever is signed in starts as the registrar; the field stays editable.
+        registrar: previous.registrar || loaded.staffName,
         productId: previous.productId || (loaded.products.find((product) => product.active)?.id ?? ""),
       }));
     }
@@ -207,6 +215,11 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
 
     const codeError = nationalCodeError(form.nationalCode);
     if (codeError) next.nationalCode = codeError;
+
+    if (form.studentPhone) {
+      const studentError = mobileError(form.studentPhone);
+      if (studentError) next.studentPhone = studentError;
+    }
 
     const fatherError = mobileError(form.fatherPhone);
     if (fatherError) next.fatherPhone = fatherError;
@@ -332,6 +345,23 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
 
   const StepIcon = steps[step]?.icon ?? User;
 
+  // farnoudhosseini */ A step that still holds an error is marked red in the step bar, so jumping straight
+  // to a later step never hides the field that must be fixed.
+  const stepHasError = (index: number) => {
+    const keys = Object.keys(errors);
+    if (keys.length === 0) return false;
+
+    if (index === 0) {
+      return keys.some((key) =>
+        ["firstName", "lastName", "fatherName", "school", "nationalCode", "fatherPhone", "motherPhone", "productId"].includes(key),
+      );
+    }
+    if (index === 1) return keys.some((key) => ["accepted", "studentSignature", "guardianSignature"].includes(key));
+    if (index === 2) return keys.some((key) => key.includes("-"));
+
+    return false;
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="مراحل ثبت‌نام">
@@ -340,16 +370,20 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
           const Icon = item.icon;
 
           return (
-            <li
-              key={item.id}
-              aria-current={state === "current" ? "step" : undefined}
-              className={cn(
-                "flex min-w-0 items-center gap-2 rounded-xl border p-2.5 transition",
-                state === "current" && "border-primary-30 bg-primary-2/70",
-                state === "done" && "border-success/30 bg-success/6",
-                state === "todo" && "border-neutral-10 bg-white/60",
-              )}
-            >
+            <li key={item.id}>
+              {/* farnoudhosseini — the steps are the navigation: one click jumps straight to that step. */}
+              <button
+                type="button"
+                onClick={() => setStep(index)}
+                aria-current={state === "current" ? "step" : undefined}
+                className={cn(
+                  "flex w-full min-w-0 items-center gap-2 rounded-xl border p-2.5 text-start transition hover:border-primary-20",
+                  state === "current" && "border-primary-30 bg-primary-2/70",
+                  state === "done" && "border-success/30 bg-success/6",
+                  state === "todo" && "border-neutral-10 bg-white/60",
+                  stepHasError(index) && state !== "current" && "border-error/50 bg-error/4",
+                )}
+              >
               <span
                 className={cn(
                   "grid size-8 shrink-0 place-items-center rounded-lg",
@@ -375,6 +409,7 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
                   {item.label}
                 </span>
               </span>
+              </button>
             </li>
           );
         })}
@@ -449,14 +484,24 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
                   inputClassName="text-left tabular-nums"
                 />
                 <TextField
-                  label="شماره دانش‌آموز"
+                  label="کد دانش‌آموزی"
                   value={toPersianDigits(studentNumber)}
                   readOnly
                   disabled
-                  hint="خودکار و بر اساس سال جاری ساخته می‌شود"
+                  hint="خودکار و بر اساس سال جاری ساخته می‌شود؛ نیازی به وارد کردن نیست"
                 />
                 <TextField
-                  label="شماره پدر"
+                  label="شماره همراه دانش‌آموز"
+                  value={form.studentPhone}
+                  onChange={(event) => update("studentPhone", digitsOnly(event.target.value).slice(0, 11))}
+                  error={errors.studentPhone}
+                  hint="اختیاری — ۱۱ رقم"
+                  inputMode="tel"
+                  dir="ltr"
+                  inputClassName="text-left tabular-nums"
+                />
+                <TextField
+                  label="شماره همراه پدر"
                   required
                   value={form.fatherPhone}
                   onChange={(event) => update("fatherPhone", digitsOnly(event.target.value).slice(0, 11))}
@@ -467,7 +512,7 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
                   inputClassName="text-left tabular-nums"
                 />
                 <TextField
-                  label="شماره مادر"
+                  label="شماره همراه مادر"
                   value={form.motherPhone}
                   onChange={(event) => update("motherPhone", digitsOnly(event.target.value).slice(0, 11))}
                   error={errors.motherPhone}
@@ -491,6 +536,13 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
                   value={form.referrer}
                   onChange={(event) => update("referrer", event.target.value)}
                   hint="اختیاری"
+                  autoComplete="off"
+                />
+                <TextField
+                  label="مسئول ثبت‌نام"
+                  value={form.registrar}
+                  onChange={(event) => update("registrar", event.target.value)}
+                  hint="از اکانت فعلی پر شده؛ قابل ویرایش است"
                   autoComplete="off"
                 />
               </div>
@@ -635,9 +687,16 @@ export function RegistrationForm({ registration }: { registration?: StudentRegis
                   <ReviewRow label="تاریخ تولد" value={formatJalali(form.birthDate)} />
                   <ReviewRow label="مدرسه" value={form.school} />
                   <ReviewRow label="کد ملی" value={toPersianDigits(form.nationalCode)} />
-                  <ReviewRow label="شماره دانش‌آموز" value={toPersianDigits(studentNumber)} />
-                  <ReviewRow label="شماره پدر" value={toPersianDigits(form.fatherPhone)} />
-                  <ReviewRow label="شماره مادر" value={form.motherPhone ? toPersianDigits(form.motherPhone) : ""} />
+                  <ReviewRow label="کد دانش‌آموزی" value={toPersianDigits(studentNumber)} />
+                  <ReviewRow
+                    label="شماره همراه دانش‌آموز"
+                    value={form.studentPhone ? toPersianDigits(form.studentPhone) : ""}
+                  />
+                  <ReviewRow label="شماره همراه پدر" value={toPersianDigits(form.fatherPhone)} />
+                  <ReviewRow
+                    label="شماره همراه مادر"
+                    value={form.motherPhone ? toPersianDigits(form.motherPhone) : ""}
+                  />
                   <ReviewRow label="نام معرف" value={form.referrer} />
                 </ReviewGroup>
 

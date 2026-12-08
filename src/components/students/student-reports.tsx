@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { toPersianDigits } from "@/lib/persian-date";
 import { buildRows, emptyFilter, paidOf, priceOf } from "@/lib/students/filter";
 import type { RegistrationFilter } from "@/lib/students/filter";
-import { buildExportTable, downloadExcel, enabledColumns } from "@/lib/students/export";
+import { buildExportTable, downloadExcel, downloadPaymentsExcel, enabledColumns } from "@/lib/students/export";
 import { formatToman } from "@/lib/students/format";
 import { getRegistrationSettings, listRegistrations } from "@/lib/students/store";
 import type { RegistrationSettings, StudentRegistration } from "@/lib/students/types";
@@ -40,6 +40,16 @@ export function StudentReports() {
   }, []);
 
   const rows = useMemo(() => buildRows(registrations, settings, filter), [registrations, settings, filter]);
+  const registrars = useMemo(
+    () =>
+      [...new Set(registrations.map((registration) => registration.registrar).filter((name) => name.length > 0))].sort(),
+    [registrations],
+  );
+  const referrers = useMemo(
+    () =>
+      [...new Set(registrations.map((registration) => registration.referrer).filter((name) => name.length > 0))].sort(),
+    [registrations],
+  );
   const columns = useMemo(() => enabledColumns(settings), [settings]);
   const table = useMemo(() => buildExportTable(rows, settings), [rows, settings]);
 
@@ -54,6 +64,13 @@ export function StudentReports() {
 
   const exportNow = () => {
     const name = downloadExcel(rows, settings);
+    setFileName(name ?? "");
+  };
+
+  // farnoudhosseini */ The second file carries the financial documents themselves, with the columns chosen
+  // in the payment personalization, so cheques can be checked outside the panel.
+  const exportPayments = () => {
+    const name = downloadPaymentsExcel(rows, settings);
     setFileName(name ?? "");
   };
 
@@ -84,7 +101,7 @@ export function StudentReports() {
         </header>
 
         <div className="mt-3">
-          <RegistrationFilters filter={filter} onChange={setFilter} settings={settings} />
+          <RegistrationFilters filter={filter} onChange={setFilter} settings={settings} registrars={registrars} referrers={referrers} />
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-10 bg-neutral-2/50 p-3">
@@ -115,6 +132,16 @@ export function StudentReports() {
               <Download className="size-4" strokeWidth={2} aria-hidden="true" />
             )}
             دانلود فایل اکسل
+          </button>
+
+          <button
+            type="button"
+            onClick={exportPayments}
+            disabled={loading || rows.length === 0}
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-neutral-10 bg-white px-3 text-[11px] font-medium text-neutral-60 transition hover:border-primary-20 hover:text-primary-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileSpreadsheet className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+            اکسل اسناد مالی
           </button>
         </div>
 

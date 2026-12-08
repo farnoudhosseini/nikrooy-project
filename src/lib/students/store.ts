@@ -1,6 +1,7 @@
 // farnoudhosseini */ Data access for the registration module. Every function is async on purpose: it
 // mirrors the shape of the future API, so only this file changes when the backend arrives.
 import { jalaliValue, todayJalali } from "@/lib/jalali";
+import { mergeColumns, defaultPaymentColumns, defaultStudentColumns, paymentColumnCatalog, studentColumnCatalog } from "./columns";
 import { defaultSettings, seedRegistrations } from "./defaults";
 import type { RegistrationDraft, RegistrationSettings, StudentRegistration } from "./types";
 
@@ -38,7 +39,21 @@ function normalizeSettings(stored: Partial<RegistrationSettings>): RegistrationS
     rules: stored.rules ?? defaultSettings.rules,
     accounts: stored.accounts ?? defaultSettings.accounts,
     excelColumns: stored.excelColumns?.length ? stored.excelColumns : defaultSettings.excelColumns,
+    staffName: stored.staffName?.trim() || defaultSettings.staffName,
+    studentColumns: mergeColumns(studentColumnCatalog, stored.studentColumns, defaultStudentColumns()),
+    paymentColumns: mergeColumns(paymentColumnCatalog, stored.paymentColumns, defaultPaymentColumns()),
   };
+}
+
+// farnoudhosseini */ Files written before the registrar and the collection mark existed get both filled in
+// on read, so no screen ever meets an undefined name or checkbox.
+function normalizeRegistrations(stored: StudentRegistration[]): StudentRegistration[] {
+  return stored.map((registration) => ({
+    ...registration,
+    registrar: registration.registrar ?? "",
+    studentPhone: registration.studentPhone ?? "",
+    payments: registration.payments.map((payment) => ({ ...payment, collected: payment.collected ?? false })),
+  }));
 }
 
 export async function getRegistrationSettings(): Promise<RegistrationSettings> {
@@ -58,7 +73,7 @@ export async function saveRegistrationSettings(settings: RegistrationSettings): 
 export async function listRegistrations(): Promise<StudentRegistration[]> {
   const stored = read<StudentRegistration[] | null>(REGISTRATIONS_KEY, null);
 
-  if (stored) return sortNewestFirst(stored);
+  if (stored) return sortNewestFirst(normalizeRegistrations(stored));
 
   write(REGISTRATIONS_KEY, seedRegistrations);
   return sortNewestFirst(seedRegistrations);
@@ -118,6 +133,30 @@ export async function updateRegistration(
   if (!current) return null;
 
   const updated: StudentRegistration = { ...current, ...draft };
+  write(
+    REGISTRATIONS_KEY,
+    registrations.map((registration) => (registration.id === id ? updated : registration)),
+  );
+
+  return updated;
+}
+
+// farnoudhosseini */ The collection check is a confirmation mark, so it is written without touching the
+// paid total or the remaining amount of the file.
+export async function setPaymentCollected(
+  id: string,
+  paymentId: string,
+  collected: boolean,
+): Promise<StudentRegistration | null> {
+  const registrations = await listRegistrations();
+  const current = registrations.find((registration) => registration.id === id);
+
+  if (!current) return null;
+
+  const updated: StudentRegistration = {
+    ...current,
+    payments: current.payments.map((payment) => (payment.id === paymentId ? { ...payment, collected } : payment)),
+  };
   write(
     REGISTRATIONS_KEY,
     registrations.map((registration) => (registration.id === id ? updated : registration)),

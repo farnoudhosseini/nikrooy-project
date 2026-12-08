@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { todayJalali } from "@/lib/jalali";
 import { presetRange } from "@/lib/students/filter";
 import type {
+  CollectionFilter,
   DatePreset,
   PaymentFilter,
   RegistrationFilter,
@@ -20,7 +21,7 @@ const searchModes: { id: SearchMode; label: string; placeholder: string }[] = [
   {
     id: "info",
     label: "اطلاعات دانش‌آموز",
-    placeholder: "نام، کد ملی، شماره دانش‌آموزی یا کد پیگیری…",
+    placeholder: "نام، کد ملی، کد دانش‌آموزی یا کد پیگیری…",
   },
   {
     id: "financial",
@@ -41,6 +42,14 @@ const payments: { id: PaymentFilter; label: string }[] = [
   { id: "outstanding", label: "مانده‌دار" },
 ];
 
+// farnoudhosseini */ The collection mark answers "has this document been confirmed?", independently from
+// whether the file is settled.
+const collections: { id: CollectionFilter; label: string }[] = [
+  { id: "all", label: "همهٔ اسناد" },
+  { id: "collected", label: "وصول‌شده" },
+  { id: "open", label: "وصول‌نشده" },
+];
+
 const presets: { id: DatePreset; label: string }[] = [
   { id: "all", label: "همه" },
   { id: "today", label: "امروز" },
@@ -58,9 +67,19 @@ type Props = {
   onChange: (next: RegistrationFilter) => void;
   settings: RegistrationSettings | null;
   showStatus?: boolean;
+  // farnoudhosseini */ The names actually present in the files, so the filter never lists an empty option.
+  registrars?: string[];
+  referrers?: string[];
 };
 
-export function RegistrationFilters({ filter, onChange, settings, showStatus = true }: Props) {
+export function RegistrationFilters({
+  filter,
+  onChange,
+  settings,
+  showStatus = true,
+  registrars = [],
+  referrers = [],
+}: Props) {
   const update = (patch: Partial<RegistrationFilter>) => onChange({ ...filter, ...patch });
   const year = todayJalali().year;
 
@@ -151,6 +170,57 @@ export function RegistrationFilters({ filter, onChange, settings, showStatus = t
           ))}
         </select>
 
+        {registrars.length > 0 ? (
+          <select
+            value={filter.registrar}
+            onChange={(event) => update({ registrar: event.target.value })}
+            aria-label="فیلتر مسئول ثبت‌نام"
+            className={smallSelect}
+          >
+            <option value="">همهٔ مسئولان</option>
+            {registrars.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        {referrers.length > 0 ? (
+          <select
+            value={filter.referrer}
+            onChange={(event) => update({ referrer: event.target.value })}
+            aria-label="فیلتر معرف"
+            className={smallSelect}
+          >
+            <option value="">همهٔ معرف‌ها</option>
+            {referrers.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+
+        <div className="flex items-center gap-1 rounded-lg bg-white p-0.5 shadow-sm">
+          {collections.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => update({ collection: item.id })}
+              aria-pressed={filter.collection === item.id}
+              className={cn(
+                "h-7 rounded-md px-2 text-[10px] font-medium transition",
+                filter.collection === item.id
+                  ? "bg-success/12 text-success-ink"
+                  : "text-neutral-50 hover:text-neutral-80",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex items-center gap-1 rounded-lg bg-white p-0.5 shadow-sm">
           <CalendarDays className="ms-1 size-3.5 text-neutral-30" strokeWidth={1.8} aria-hidden="true" />
           {presets.map((preset) => (
@@ -173,7 +243,20 @@ export function RegistrationFilters({ filter, onChange, settings, showStatus = t
 
         <button
           type="button"
-          onClick={() => onChange({ ...filter, query: "", productId: "", payment: "all", datePreset: "all", from: "", to: "" })}
+          onClick={() =>
+            onChange({
+              ...filter,
+              query: "",
+              productId: "",
+              payment: "all",
+              collection: "all",
+              registrar: "",
+              referrer: "",
+              datePreset: "all",
+              from: "",
+              to: "",
+            })
+          }
           className="ms-auto flex h-8 items-center gap-1 rounded-lg px-2 text-[10px] font-medium text-neutral-50 transition hover:bg-white hover:text-error"
         >
           <RotateCcw className="size-3.5" strokeWidth={1.8} aria-hidden="true" />

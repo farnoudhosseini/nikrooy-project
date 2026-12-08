@@ -7,6 +7,7 @@ import type { PaymentDocument, RegistrationSettings, StudentRegistration } from 
 export type SearchMode = "info" | "financial";
 export type StatusFilter = "all" | "complete" | "incomplete";
 export type PaymentFilter = "all" | "paid" | "outstanding";
+export type CollectionFilter = "all" | "collected" | "open";
 export type DatePreset = "all" | "today" | "week" | "month" | "quarter" | "custom";
 
 export type RegistrationFilter = {
@@ -15,6 +16,10 @@ export type RegistrationFilter = {
   status: StatusFilter;
   productId: string;
   payment: PaymentFilter;
+  // farnoudhosseini */ The collection mark is only a confirmation, so it filters separately from payment.
+  collection: CollectionFilter;
+  registrar: string;
+  referrer: string;
   datePreset: DatePreset;
   // farnoudhosseini */ Inclusive Jalali range, "yyyy/mm/dd"; both sides zero-padded so a string compare works.
   from: string;
@@ -36,6 +41,9 @@ export function emptyFilter(): RegistrationFilter {
     status: "all",
     productId: "",
     payment: "all",
+    collection: "all",
+    registrar: "",
+    referrer: "",
     datePreset: "all",
     from: "",
     to: "",
@@ -118,11 +126,13 @@ function infoHaystack(registration: StudentRegistration, settings: RegistrationS
     `${registration.firstName} ${registration.lastName}`,
     registration.studentNumber,
     registration.nationalCode,
+    registration.studentPhone,
     registration.fatherName,
     registration.school,
     registration.fatherPhone,
     registration.motherPhone,
     registration.referrer,
+    registration.registrar,
     jalaliValue(new Date(registration.createdAt)),
     paymentCodes,
   ]
@@ -157,6 +167,15 @@ export function buildRows(
     if (filter.status === "complete" && !complete) return [];
     if (filter.status === "incomplete" && complete) return [];
     if (filter.productId && registration.productId !== filter.productId) return [];
+    if (filter.registrar && registration.registrar !== filter.registrar) return [];
+    if (filter.referrer && registration.referrer !== filter.referrer) return [];
+
+    // farnoudhosseini */ The collection filter asks "is there a confirmed document?" and "is any document
+    // still open?", so a file with a collected cheque and an open one shows up in both lists.
+    const anyCollected = registration.payments.some((payment) => payment.collected);
+    const anyOpen = registration.payments.some((payment) => !payment.collected);
+    if (filter.collection === "collected" && !anyCollected) return [];
+    if (filter.collection === "open" && !anyOpen) return [];
 
     const price = priceOf(registration, settings);
     const paid = paidOf(registration);
@@ -171,7 +190,12 @@ export function buildRows(
 
     const matchedPayments =
       filter.searchMode === "financial"
-        ? registration.payments.filter((payment) => matches(paymentHaystack(payment, settings), needle))
+        ? registration.payments.filter(
+            (payment) =>
+              matches(paymentHaystack(payment, settings), needle) &&
+              (filter.collection === "all" ||
+                (filter.collection === "collected" ? payment.collected : !payment.collected)),
+          )
         : [];
 
     if (needle) {

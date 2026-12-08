@@ -91,7 +91,7 @@ export function StudentDetail({ id }: { id: string }) {
               {fullName(registration.firstName, registration.lastName)}
             </h2>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-neutral-40">
-              <span>شماره دانش‌آموز {toPersianDigits(registration.studentNumber)}</span>
+              <span>کد دانش‌آموزی {toPersianDigits(registration.studentNumber)}</span>
               <span aria-hidden="true">•</span>
               <span>ثبت در {formatJalali(jalaliValue(new Date(registration.createdAt)))}</span>
             </p>
@@ -149,9 +149,17 @@ export function StudentDetail({ id }: { id: string }) {
           <DetailRow label="تاریخ تولد" value={formatJalali(registration.birthDate)} />
           <DetailRow label="مدرسه" value={registration.school} />
           <DetailRow label="کد ملی" value={toPersianDigits(registration.nationalCode)} />
-          <DetailRow label="شماره پدر" value={toPersianDigits(registration.fatherPhone)} />
-          <DetailRow label="شماره مادر" value={registration.motherPhone ? toPersianDigits(registration.motherPhone) : ""} />
+          <DetailRow
+            label="شماره همراه دانش‌آموز"
+            value={registration.studentPhone ? toPersianDigits(registration.studentPhone) : ""}
+          />
+          <DetailRow label="شماره همراه پدر" value={toPersianDigits(registration.fatherPhone)} />
+          <DetailRow
+            label="شماره همراه مادر"
+            value={registration.motherPhone ? toPersianDigits(registration.motherPhone) : ""}
+          />
           <DetailRow label="نام معرف" value={registration.referrer} />
+          <DetailRow label="مسئول ثبت‌نام" value={registration.registrar} />
         </Section>
 
         <Section title="محصول و قوانین" icon={BadgeCheck}>
@@ -194,7 +202,17 @@ export function StudentDetail({ id }: { id: string }) {
                       <span className="me-1 text-neutral-40">{toPersianDigits(String(index + 1))}.</span>
                       {paymentMethodLabels[payment.method]}
                     </span>
-                    <span className="text-[11px] font-bold tabular-nums text-neutral-90">{formatToman(payment.amount)}</span>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[9px] font-medium",
+                          payment.collected ? "bg-success/12 text-success-ink" : "bg-accent-gold/18 text-gold-ink",
+                        )}
+                      >
+                        {payment.collected ? "وصول‌شده" : "وصول‌نشده"}
+                      </span>
+                      <span className="text-[11px] font-bold tabular-nums text-neutral-90">{formatToman(payment.amount)}</span>
+                    </div>
                   </div>
 
                   <div className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -239,10 +257,18 @@ export function StudentDetail({ id }: { id: string }) {
                       href={payment.receiptDataUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 rounded-lg bg-primary-2/70 px-2 py-1 text-[10px] font-medium text-primary-60 transition hover:bg-primary-2"
+                      className="mt-2 flex items-center gap-2 rounded-lg bg-primary-2/70 p-1.5 pe-2 text-[10px] font-medium text-primary-60 transition hover:bg-primary-2"
                     >
-                      <Receipt className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
-                      دیدن تصویر رسید
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={payment.receiptDataUrl}
+                        alt={payment.receiptName || "تصویر رسید"}
+                        className="size-9 shrink-0 rounded-md border border-white object-cover"
+                      />
+                      <span className="inline-flex items-center gap-1">
+                        <Receipt className="size-3.5" strokeWidth={1.8} aria-hidden="true" />
+                        دیدن تصویر رسید
+                      </span>
                     </a>
                   ) : null}
                 </li>

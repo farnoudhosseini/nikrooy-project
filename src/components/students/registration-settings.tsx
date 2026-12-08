@@ -7,15 +7,20 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { cn } from "@/lib/cn";
 import { formatJalali, jalaliValue } from "@/lib/jalali";
 import { toPersianDigits } from "@/lib/persian-date";
+import { paymentColumnCatalog, studentColumnCatalog } from "@/lib/students/columns";
+import { defaultSettings } from "@/lib/students/defaults";
 import { excelColumnCatalog } from "@/lib/students/export";
 import { digitsOnly, formatToman } from "@/lib/students/format";
 import { getRegistrationSettings, saveRegistrationSettings } from "@/lib/students/store";
 import type {
   DestinationAccount,
+  DisplayColumn,
   ExcelColumn,
   ExcelColumnKey,
+  PaymentColumnKey,
   Product,
   RegistrationSettings,
+  StudentColumnKey,
 } from "@/lib/students/types";
 import { controlClass } from "./fields";
 
@@ -151,6 +156,68 @@ export function RegistrationSettingsScreen() {
     });
   };
 
+  // farnoudhosseini */ Both lists of the two tables are edited the same way: a checkbox decides whether the
+  // column is shown, the arrows decide its place. The catalogs supply the label of every key.
+  const updateStudentColumn = (key: StudentColumnKey, enabled: boolean) => {
+    setSettings((previous) =>
+      previous
+        ? {
+            ...previous,
+            studentColumns: previous.studentColumns.map((column) =>
+              column.key === key ? { ...column, enabled } : column,
+            ),
+          }
+        : previous,
+    );
+  };
+
+  const moveStudentColumn = (index: number, direction: -1 | 1) => {
+    setSettings((previous) => {
+      if (!previous) return previous;
+
+      const target = index + direction;
+      const current = previous.studentColumns[index];
+      const swap = previous.studentColumns[target];
+      if (!current || !swap) return previous;
+
+      const columns = [...previous.studentColumns];
+      columns[index] = swap;
+      columns[target] = current;
+
+      return { ...previous, studentColumns: columns };
+    });
+  };
+
+  const updatePaymentColumn = (key: PaymentColumnKey, enabled: boolean) => {
+    setSettings((previous) =>
+      previous
+        ? {
+            ...previous,
+            paymentColumns: previous.paymentColumns.map((column) =>
+              column.key === key ? { ...column, enabled } : column,
+            ),
+          }
+        : previous,
+    );
+  };
+
+  const movePaymentColumn = (index: number, direction: -1 | 1) => {
+    setSettings((previous) => {
+      if (!previous) return previous;
+
+      const target = index + direction;
+      const current = previous.paymentColumns[index];
+      const swap = previous.paymentColumns[target];
+      if (!current || !swap) return previous;
+
+      const columns = [...previous.paymentColumns];
+      columns[index] = swap;
+      columns[target] = current;
+
+      return { ...previous, paymentColumns: columns };
+    });
+  };
+
   const save = async () => {
     if (!settings) return;
 
@@ -167,6 +234,15 @@ export function RegistrationSettingsScreen() {
       excelColumns: settings.excelColumns.map((column) => ({
         ...column,
         label: column.label.trim() || (excelColumnCatalog.find((item) => item.key === column.key)?.label ?? ""),
+      })),
+      staffName: settings.staffName.trim() || defaultSettings.staffName,
+      studentColumns: settings.studentColumns.map((column) => ({
+        ...column,
+        label: column.label.trim() || (studentColumnCatalog.find((item) => item.key === column.key)?.label ?? ""),
+      })),
+      paymentColumns: settings.paymentColumns.map((column) => ({
+        ...column,
+        label: column.label.trim() || (paymentColumnCatalog.find((item) => item.key === column.key)?.label ?? ""),
       })),
       rules: {
         text: settings.rules.text,
@@ -283,6 +359,67 @@ export function RegistrationSettingsScreen() {
 
       <Card className="p-4 md:p-5">
         <SectionHeader
+          title="مسئول ثبت‌نام"
+          description="هر پرونده‌ای که از این اکانت ثبت شود، این نام را به‌عنوان مسئول ثبت‌نام می‌گیرد؛ در همان فرم هم قابل ویرایش است."
+        />
+
+        <div className="mt-3 max-w-sm">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[11px] font-medium text-neutral-70">نام اکانت فعلی / مسئول ثبت‌نام</span>
+            <input
+              value={settings.staffName}
+              onChange={(event) => setSettings((previous) => (previous ? { ...previous, staffName: event.target.value } : previous))}
+              placeholder="مثلاً: ف. حسینی"
+              aria-label="نام مسئول ثبت‌نام"
+              className={cn(controlClass, "h-9")}
+            />
+            <span className="text-[10px] text-neutral-40">
+              تا وقتی حساب کاربری واقعی وصل نشود، این نام نقش اکانت فعلی را دارد و در فرم ثبت‌نام خودکار پر می‌شود.
+            </span>
+          </label>
+        </div>
+      </Card>
+
+      <Card className="p-4 md:p-5">
+        <SectionHeader
+          title="ستون‌های فهرست دانش‌آموزان"
+          description="فهرست همهٔ پرونده‌ها و صفحهٔ «ثبت‌نام کامل / ناقص» فقط همین ستون‌های تیک‌خورده را نشان می‌دهند."
+        />
+
+        <div className="mt-3">
+          <ColumnPicker
+            columns={settings.studentColumns.map((column) => ({
+              ...column,
+              label: studentColumnCatalog.find((item) => item.key === column.key)?.label ?? column.label,
+            }))}
+            onToggle={updateStudentColumn}
+            onMove={moveStudentColumn}
+            suffix="در فهرست"
+          />
+        </div>
+      </Card>
+
+      <Card className="p-4 md:p-5">
+        <SectionHeader
+          title="ستون‌های اسناد مالی"
+          description="در جست‌وجوی «اسناد مالی»، کنار هر چک یا رسید فقط همین بخش‌ها دیده می‌شود؛ تصویر سند و تیک وصول هم از همین‌جا قابل خاموش کردن است."
+        />
+
+        <div className="mt-3">
+          <ColumnPicker
+            columns={settings.paymentColumns.map((column) => ({
+              ...column,
+              label: paymentColumnCatalog.find((item) => item.key === column.key)?.label ?? column.label,
+            }))}
+            onToggle={updatePaymentColumn}
+            onMove={movePaymentColumn}
+            suffix="در سند"
+          />
+        </div>
+      </Card>
+
+      <Card className="p-4 md:p-5">
+        <SectionHeader
           title="ستون‌های خروجی اکسل"
           description="ستون‌هایی که فایل اکسل گزارش می‌گیرد؛ ترتیب همین فهرست است و تیک هر ردیف یعنی آن ستون در خروجی باشد."
         />
@@ -341,7 +478,7 @@ export function RegistrationSettingsScreen() {
         </div>
 
         <p className="mt-2 text-[10px] leading-5 text-neutral-40">
-          شش ستون اول (شماره دانش‌آموز، نام، نام خانوادگی، کد ملی، محصول و قیمت) پیش‌فرض روشن‌اند؛ بقیه — پرداخت،
+          شش ستون اول (کد دانش‌آموزی، نام، نام خانوادگی، کد ملی، محصول و قیمت) پیش‌فرض روشن‌اند؛ بقیه — پرداخت،
           مانده، وضعیت، شمارهٔ چک، تلفن‌ها و تاریخ ثبت — را هر وقت لازم شد تیک بزنید.
         </p>
       </Card>
@@ -435,6 +572,73 @@ export function RegistrationSettingsScreen() {
           ذخیرهٔ تنظیمات
         </button>
       </div>
+    </div>
+  );
+}
+
+// farnoudhosseini */ One reusable list for both tables: the checkbox says "show this column", the arrows
+// say where it sits. Labels come from the catalog, so a column can never lose its name.
+function ColumnPicker<K extends string>({
+  columns,
+  onToggle,
+  onMove,
+  suffix,
+}: {
+  columns: DisplayColumn<K>[];
+  onToggle: (key: K, enabled: boolean) => void;
+  onMove: (index: number, direction: -1 | 1) => void;
+  suffix: string;
+}) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {columns.map((column, index) => (
+        <div
+          key={column.key}
+          className={cn(
+            "flex items-center gap-2 rounded-xl border p-2 transition",
+            column.enabled ? "border-neutral-10 bg-white/70" : "border-dashed border-neutral-20 bg-neutral-2/40",
+          )}
+        >
+          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={column.enabled}
+              onChange={(event) => onToggle(column.key, event.target.checked)}
+              aria-label={`نمایش ستون ${column.label} ${suffix}`}
+              className="size-3.5 shrink-0 accent-primary-50"
+            />
+            <span
+              className={cn(
+                "truncate text-[11px]",
+                column.enabled ? "font-medium text-neutral-80" : "text-neutral-40",
+              )}
+            >
+              {column.label}
+            </span>
+          </label>
+
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => onMove(index, -1)}
+              disabled={index === 0}
+              aria-label={`جابه‌جایی ${column.label} به بالا`}
+              className="grid size-6 place-items-center rounded-md text-neutral-40 transition hover:bg-neutral-4 hover:text-neutral-80 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowUp className="size-3" strokeWidth={2} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => onMove(index, 1)}
+              disabled={index === columns.length - 1}
+              aria-label={`جابه‌جایی ${column.label} به پایین`}
+              className="grid size-6 place-items-center rounded-md text-neutral-40 transition hover:bg-neutral-4 hover:text-neutral-80 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowDown className="size-3" strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

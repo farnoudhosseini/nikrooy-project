@@ -55,7 +55,7 @@ export function StudentEdit({ id }: { id: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary-10 bg-primary-2/40 px-3 py-2">
         <p className="flex items-center gap-1.5 text-[11px] font-medium text-primary-60">
           <Pencil className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
-          ویرایش پروندهٔ {fullName(registration.firstName, registration.lastName)} — شماره {registration.studentNumber}
+          ویرایش پروندهٔ {fullName(registration.firstName, registration.lastName)} — کد دانش‌آموزی {registration.studentNumber}
         </p>
         <Link
           href={`/panel/students/${registration.id}`}
