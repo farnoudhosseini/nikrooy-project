@@ -5,11 +5,11 @@ import {
   GraduationCap,
   Headphones,
   Home,
+  Library,
   MessageSquare,
   NotebookPen,
   Package,
   Sparkles,
-  Store,
   UserPlus,
   Users,
   Wallet,
@@ -40,7 +40,8 @@ export const servicesItem = { label: "محصولات", icon: Package };
 export const serviceNav: NavItem[] = [
   { href: "/panel/students", label: "ثبت‌نام دانش‌آموزان", icon: UserPlus },
   { href: "/panel/tools", label: "ابزار آزمون", icon: Wrench },
-  { href: "/panel/market", label: "ماز مارکت", icon: Store },
+  // farnoudhosseini */ Book selling and library module; the route stays /panel/market.
+  { href: "/panel/market", label: "کتابداری", icon: Library },
   { href: "/panel/crm", label: "CRM", icon: Users },
   { href: "/panel/accounting", label: "حسابداری", icon: ChartColumn },
   { href: "/panel/planner", label: "برنامه‌نگار", icon: NotebookPen },
