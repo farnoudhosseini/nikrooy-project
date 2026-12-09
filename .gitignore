@@ -28,3 +28,6 @@ yarn-error.log*
 
 # local tooling
 /.freebuff
+
+# library module database
+/data/
