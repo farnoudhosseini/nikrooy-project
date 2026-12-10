@@ -112,6 +112,16 @@ export function SettingsForm({
           />
         </label>
 
+        <label className="mt-3 flex items-center gap-2 text-[11px] text-neutral-60">
+          <input
+            type="checkbox"
+            checked={form.assistantEnabled}
+            onChange={(event) => update("assistantEnabled", event.target.checked)}
+            className="size-4 accent-primary-50"
+          />
+          دستیار هوش مصنوعی برای همهٔ نقش‌ها باز باشد
+        </label>
+
         {error ? <p className="mt-3 text-[11px] font-medium text-error">{error}</p> : null}
         {notice ? <p className="mt-3 text-[11px] font-medium text-success">{notice}</p> : null}
 

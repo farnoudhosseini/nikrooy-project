@@ -24,7 +24,8 @@ export function NotificationsMenu({ items, unread }: { items: NotificationItem[]
     }
 
     setOpen(false);
-    if (item.entityId) router.push(`/panel/crm/leads/${item.entityId}`);
+    if (item.entityId && item.kind === "message") router.push("/panel/crm/messages");
+    else if (item.entityId) router.push(`/panel/crm/leads/${item.entityId}`);
     else router.refresh();
   };
 

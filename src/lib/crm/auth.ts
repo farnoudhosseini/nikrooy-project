@@ -22,6 +22,9 @@ export function createSession(userId: string, userAgent = ""): { token: string; 
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
+  // farnoudhosseini */ A login is a good moment to drop the rows of expired sessions, so the table stays small.
+  getDb().prepare("DELETE FROM sessions WHERE expires_at < ?").run(now.toISOString());
+
   getDb()
     .prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?, ?)")
     .run(tokenHash(token), userId, now.toISOString(), expiresAt, now.toISOString(), userAgent.slice(0, 200));

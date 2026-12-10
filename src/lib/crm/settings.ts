@@ -11,6 +11,7 @@ const DEFAULTS: CrmSettings = {
   managerCommissionBasis: "sales",
   managerCommissionRate: 2,
   commissionNote: "نرخ هر کارشناس و مدیر را مدیر کل تعیین می‌کند.",
+  assistantEnabled: true,
 };
 
 function read(key: string): string | null {
@@ -27,7 +28,13 @@ export function getCrmSettings(): CrmSettings {
     managerCommissionBasis: basis === "commission" ? "commission" : "sales",
     managerCommissionRate: Number(read("manager_commission_rate") ?? DEFAULTS.managerCommissionRate),
     commissionNote: read("commission_note") ?? DEFAULTS.commissionNote,
+    assistantEnabled: read("assistant_enabled") !== "0",
   };
+}
+
+// farnoudhosseini */ The admin can close the assistant for everyone; the page and the service both read this.
+export function assistantEnabled(): boolean {
+  return read("assistant_enabled") !== "0";
 }
 
 export function saveCrmSettings(input: CrmSettings, actorId: string | null): ActionResult<CrmSettings> {
@@ -52,6 +59,7 @@ export function saveCrmSettings(input: CrmSettings, actorId: string | null): Act
         ["manager_commission_basis", basis],
         ["manager_commission_rate", String(input.managerCommissionRate)],
         ["commission_note", note],
+        ["assistant_enabled", input.assistantEnabled ? "1" : "0"],
       ];
 
       const write = tx.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");

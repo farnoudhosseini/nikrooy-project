@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
   BadgePercent,
@@ -13,6 +14,8 @@ import {
   History,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
+  Sparkles,
   Settings2,
   ShieldCheck,
   UserRound,
@@ -21,23 +24,27 @@ import {
 } from "lucide-react";
 import { NotificationsMenu } from "@/components/crm/notifications-menu";
 import { cn } from "@/lib/cn";
-import { roleLabels } from "@/lib/crm/permissions";
+import { can, roleLabels, type Capability } from "@/lib/crm/permissions";
 import { logoutAction } from "@/lib/crm/auth-actions";
 import type { CrmUser, NotificationItem } from "@/lib/crm/types";
 
-const tabs = [
+// farnoudhosseini */ A tab appears only when the role has one of its permissions. The page checks again, but the
+// person never sees a tab that would only answer "دسترسی ندارید".
+const tabs: { href: string; label: string; icon: LucideIcon; exact?: boolean; anyOf?: Capability[]; badge?: "messages" }[] = [
   { href: "/panel/crm", label: "داشبورد", icon: LayoutDashboard, exact: true },
-  { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound },
-  { href: "/panel/crm/followups", label: "پیگیری‌ها", icon: Clock },
-  { href: "/panel/crm/registrations", label: "ثبت‌نام‌ها", icon: ShieldCheck },
-  { href: "/panel/crm/finance", label: "مالی", icon: Wallet },
-  { href: "/panel/crm/commission", label: "پورسانت", icon: BadgePercent },
-  { href: "/panel/crm/import", label: "ورود اکسل", icon: FileUp },
-  { href: "/panel/crm/failures", label: "موارد ناموفق", icon: AlertTriangle },
-  { href: "/panel/crm/branches", label: "شعب", icon: Building2 },
-  { href: "/panel/crm/users", label: "کاربران و نقش‌ها", icon: Users },
-  { href: "/panel/crm/history", label: "تاریخچهٔ عملیات", icon: History },
-  { href: "/panel/crm/settings", label: "تنظیمات", icon: Settings2 },
+  { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound, anyOf: ["lead.view.all", "lead.view.branch", "lead.view.own"] },
+  { href: "/panel/crm/followups", label: "پیگیری‌ها", icon: Clock, anyOf: ["followup.view.all", "followup.view.own"] },
+  { href: "/panel/crm/messages", label: "پیام‌ها", icon: MessageSquare, anyOf: ["message.send"], badge: "messages" },
+  { href: "/panel/crm/assistant", label: "دستیار", icon: Sparkles, anyOf: ["ai.use"] },
+  { href: "/panel/crm/registrations", label: "ثبت‌نام‌ها", icon: ShieldCheck, anyOf: ["registration.view"] },
+  { href: "/panel/crm/finance", label: "مالی", icon: Wallet, anyOf: ["finance.view.all", "finance.view.own"] },
+  { href: "/panel/crm/commission", label: "پورسانت", icon: BadgePercent, anyOf: ["commission.manage", "finance.view.all", "finance.view.own"] },
+  { href: "/panel/crm/import", label: "ورود اکسل", icon: FileUp, anyOf: ["lead.import"] },
+  { href: "/panel/crm/failures", label: "موارد ناموفق", icon: AlertTriangle, anyOf: ["failure.view"] },
+  { href: "/panel/crm/branches", label: "شعب", icon: Building2, anyOf: ["branch.view"] },
+  { href: "/panel/crm/users", label: "کاربران و نقش‌ها", icon: Users, anyOf: ["user.view"] },
+  { href: "/panel/crm/history", label: "تاریخچهٔ عملیات", icon: History, anyOf: ["audit.view"] },
+  { href: "/panel/crm/settings", label: "تنظیمات", icon: Settings2, anyOf: ["settings.manage"] },
 ];
 
 // farnoudhosseini */ Chrome of the CRM: section tabs and the real account card. The account comes from the login
@@ -46,10 +53,12 @@ export function CrmShell({
   user,
   notifications,
   unread,
+  unreadMessages,
 }: {
   user: CrmUser;
   notifications: NotificationItem[];
   unread: number;
+  unreadMessages: number;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -67,7 +76,9 @@ export function CrmShell({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <nav className="flex flex-wrap gap-1">
-          {tabs.map((tab) => {
+          {tabs
+            .filter((tab) => !tab.anyOf || tab.anyOf.some((capability) => can(user.role, capability)))
+            .map((tab) => {
             const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
             const Icon = tab.icon;
 
@@ -84,9 +95,14 @@ export function CrmShell({
               >
                 <Icon className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
                 {tab.label}
+                {tab.badge === "messages" && unreadMessages > 0 ? (
+                  <span className={cn("rounded-full px-1.5 text-[9px] font-semibold", active ? "bg-white/25 text-white" : "bg-error text-white")}>
+                    {unreadMessages}
+                  </span>
+                ) : null}
               </Link>
             );
-          })}
+            })}
         </nav>
 
         <div className="ms-auto flex items-center gap-2">

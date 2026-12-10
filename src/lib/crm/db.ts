@@ -329,6 +329,37 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_login_attempts_name ON login_attempts(username, at);
     `,
   },
+  {
+    version: 9,
+    sql: `
+      CREATE TABLE IF NOT EXISTS assistant_messages (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role TEXT NOT NULL,
+        body TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'local',
+        at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_assistant_actor ON assistant_messages(actor_id, at);
+    `,
+  },
+  {
+    version: 10,
+    sql: `
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        from_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        to_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        read_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_messages_inbox ON messages(to_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_messages_outbox ON messages(from_id, created_at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
@@ -384,6 +415,7 @@ function seed(db: DatabaseSync) {
     manager_commission_basis: "sales",
     manager_commission_rate: "2",
     commission_note: "نرخ هر کارشناس و مدیر را مدیر کل تعیین می‌کند.",
+    assistant_enabled: "1",
   };
 
   const insert = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");

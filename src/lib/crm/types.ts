@@ -53,6 +53,20 @@ export type CrmSettings = {
   managerCommissionBasis: ManagerBasis;
   managerCommissionRate: number;
   commissionNote: string;
+  assistantEnabled: boolean;
+};
+
+// farnoudhosseini */ One line of the assistant brief: a label the person may hear and its value.
+export type AssistantLine = { label: string; value: string };
+
+export type AssistantBrief = { scope: string; role: CrmRole; lines: AssistantLine[] };
+
+export type AssistantMessage = {
+  id: string;
+  question: string;
+  body: string;
+  source: "model" | "local";
+  at: string;
 };
 
 export type Lead = {
@@ -314,6 +328,20 @@ export type RegistrationSyncOutcome = {
   updated: number;
   rematched: number;
 };
+
+// farnoudhosseini */ One internal message between two accounts of the CRM.
+export type CrmMessage = {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  toName: string;
+  body: string;
+  read: boolean;
+  at: string;
+};
+
+export type MessageContact = { id: string; name: string; role: string; branchName: string };
 
 export type NotificationItem = {
   id: string;
