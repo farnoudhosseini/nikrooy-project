@@ -199,6 +199,7 @@ export type RegistrationSyncOutcome = {
   ambiguous: number;
   pending: number;
   updated: number;
+  rematched: number;
 };
 
 export type NotificationItem = {

@@ -1,6 +1,7 @@
 // farnoudhosseini */ Registrations of the student section, on the CRM server. The match runs in one order: mobile
 // of the student or a parent, then the full name, then the family name plus the father name. Only a single match
 // sets the protected stage «ثبت‌نام کرده»; a doubt goes to a person, and nothing is deleted.
+import type { DatabaseSync } from "node:sqlite";
 import { getDb, withTransaction } from "./db";
 import { recordAudit } from "./audit";
 import { can } from "./permissions";
@@ -93,6 +94,90 @@ function matchRegistration(item: RegistrationSyncItem, leads: Slim[]): {
   return { kind: "none", lead: null, candidates: [] };
 }
 
+type MatchOutcome = {
+  kind: RegistrationMatchKind;
+  lead: Slim | null;
+  candidates: RegistrationCandidate[];
+};
+
+// farnoudhosseini */ The source row stays with the registration, so a later sync can try the match again after
+// somebody makes the missing lead.
+function sourceOf(item: RegistrationSyncItem): string {
+  return JSON.stringify({
+    id: String(item.id ?? "").trim(),
+    studentNumber: item.studentNumber ?? "",
+    firstName: item.firstName ?? "",
+    lastName: item.lastName ?? "",
+    fatherName: item.fatherName ?? "",
+    studentPhone: item.studentPhone ?? "",
+    fatherPhone: item.fatherPhone ?? "",
+    motherPhone: item.motherPhone ?? "",
+    referrer: item.referrer ?? "",
+    productId: item.productId ?? "",
+    registered: Boolean(item.registered),
+    createdAt: item.createdAt ?? "",
+  });
+}
+
+function readSource(json: string): RegistrationSyncItem | null {
+  if (!json) return null;
+
+  try {
+    const value = JSON.parse(json) as Partial<RegistrationSyncItem>;
+    if (!value || typeof value !== "object") return null;
+
+    return {
+      id: String(value.id ?? ""),
+      studentNumber: String(value.studentNumber ?? ""),
+      firstName: String(value.firstName ?? ""),
+      lastName: String(value.lastName ?? ""),
+      fatherName: String(value.fatherName ?? ""),
+      studentPhone: String(value.studentPhone ?? ""),
+      fatherPhone: String(value.fatherPhone ?? ""),
+      motherPhone: String(value.motherPhone ?? ""),
+      referrer: String(value.referrer ?? ""),
+      productId: String(value.productId ?? ""),
+      registered: Boolean(value.registered),
+      createdAt: String(value.createdAt ?? ""),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function applyMatch(
+  tx: DatabaseSync,
+  actor: CrmUser,
+  registrationId: string,
+  match: MatchOutcome,
+  timestamp: string,
+): RegistrationStatus {
+  const status: RegistrationStatus = match.lead ? "matched" : match.candidates.length ? "ambiguous" : "pending";
+  let previousStage: string | null = null;
+
+  if (match.lead) {
+    previousStage = match.lead.stage !== protectedStage ? match.lead.stage : null;
+    tx.prepare("UPDATE leads SET stage = ?, updated_at = ? WHERE id = ?").run(protectedStage, timestamp, match.lead.id);
+    match.lead.stage = protectedStage;
+
+    recordAudit(tx, {
+      entity: "lead",
+      entityId: match.lead.id,
+      action: "registration_match",
+      actorId: actor.id,
+      before: { stage: previousStage },
+      after: { stage: protectedStage, registrationId, matchKind: match.kind },
+    });
+  }
+
+  tx.prepare(
+    `UPDATE registrations SET status = ?, match_kind = ?, lead_id = ?, candidates_json = ?, previous_stage = ?
+      WHERE id = ?`,
+  ).run(status, match.kind, match.lead?.id ?? null, JSON.stringify(match.candidates), previousStage, registrationId);
+
+  return status;
+}
+
 function mapRegistration(row: RegSql): CrmRegistration {
   let candidates: RegistrationCandidate[] = [];
   try {
@@ -129,7 +214,8 @@ export function syncRegistrations(items: RegistrationSyncItem[], actor: CrmUser)
       const existing = new Set((tx.prepare("SELECT id FROM registrations").all() as { id: string }[]).map((row) => row.id));
       const leads = slimLeads();
       const timestamp = new Date().toISOString();
-      const outcome: RegistrationSyncOutcome = { total: items.length, matched: 0, ambiguous: 0, pending: 0, updated: 0 };
+      const outcome: RegistrationSyncOutcome = { total: items.length, matched: 0, ambiguous: 0, pending: 0, updated: 0, rematched: 0 };
+      const fresh = new Set<string>();
 
       for (const item of items) {
         const id = String(item.id ?? "").trim();
@@ -138,10 +224,12 @@ export function syncRegistrations(items: RegistrationSyncItem[], actor: CrmUser)
         const fullName = [item.firstName, item.lastName].filter(Boolean).join(" ").trim() || "بدون نام";
         const guardianPhone = [item.fatherPhone, item.motherPhone].filter(Boolean).join(" / ");
 
+        const source = sourceOf({ ...item, id });
+
         if (existing.has(id)) {
           tx.prepare(
             `UPDATE registrations SET student_number = ?, full_name = ?, phone = ?, guardian_phone = ?, referrer = ?,
-                    product_id = ?, registered = ?, synced_at = ? WHERE id = ?`,
+                    product_id = ?, registered = ?, synced_at = ?, source_json = ? WHERE id = ?`,
           ).run(
             item.studentNumber ?? "",
             fullName,
@@ -151,20 +239,18 @@ export function syncRegistrations(items: RegistrationSyncItem[], actor: CrmUser)
             item.productId ?? "",
             item.registered ? 1 : 0,
             timestamp,
+            source,
             id,
           );
           outcome.updated += 1;
           continue;
         }
 
-        const match = matchRegistration(item, leads);
-        const status: RegistrationStatus = match.lead ? "matched" : match.candidates.length ? "ambiguous" : "pending";
-        const previousStage = match.lead && match.lead.stage !== protectedStage ? match.lead.stage : null;
-
         tx.prepare(
           `INSERT INTO registrations (id, student_number, full_name, phone, guardian_phone, referrer, product_id, registered,
-                                      created_at, synced_at, status, match_kind, lead_id, candidates_json, previous_stage, note, actor_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)`,
+                                      created_at, synced_at, status, match_kind, lead_id, candidates_json, previous_stage, note,
+                                      actor_id, source_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'none', NULL, '[]', NULL, '', ?, ?)`,
         ).run(
           id,
           item.studentNumber ?? "",
@@ -176,37 +262,46 @@ export function syncRegistrations(items: RegistrationSyncItem[], actor: CrmUser)
           item.registered ? 1 : 0,
           item.createdAt || timestamp,
           timestamp,
-          status,
-          match.kind,
-          match.lead?.id ?? null,
-          JSON.stringify(match.candidates),
-          previousStage,
           actor.id,
+          source,
         );
+
+        const match = matchRegistration(item, leads);
+        const status = applyMatch(tx, actor, id, match, timestamp);
+        fresh.add(id);
 
         if (status === "matched") outcome.matched += 1;
         else if (status === "ambiguous") outcome.ambiguous += 1;
         else outcome.pending += 1;
 
-        if (match.lead) {
-          const leadId = match.lead.id;
-          tx.prepare("UPDATE leads SET stage = ?, updated_at = ? WHERE id = ?").run(protectedStage, timestamp, leadId);
-          match.lead.stage = protectedStage;
-
-          recordAudit(tx, {
-            entity: "lead",
-            entityId: leadId,
-            action: "registration_match",
-            actorId: actor.id,
-            before: { stage: previousStage },
-            after: { stage: protectedStage, registrationId: id, matchKind: match.kind },
-          });
-        }
-
         recordAudit(tx, {
           entity: "registration",
           entityId: id,
           action: "registration_sync",
+          actorId: actor.id,
+          after: { status, matchKind: match.kind, leadId: match.lead?.id ?? null },
+        });
+      }
+
+      // farnoudhosseini */ A later sync tries the open rows again, because a lead that was missing may exist now.
+      const open = tx
+        .prepare("SELECT id, source_json FROM registrations WHERE status IN ('pending', 'ambiguous')")
+        .all() as { id: string; source_json: string }[];
+
+      for (const row of open) {
+        if (fresh.has(row.id)) continue;
+
+        const source = readSource(row.source_json);
+        if (!source) continue;
+
+        const match = matchRegistration(source, leads);
+        const status = applyMatch(tx, actor, row.id, match, timestamp);
+        if (status === "matched") outcome.rematched += 1;
+
+        recordAudit(tx, {
+          entity: "registration",
+          entityId: row.id,
+          action: "registration_rematch",
           actorId: actor.id,
           after: { status, matchKind: match.kind, leadId: match.lead?.id ?? null },
         });

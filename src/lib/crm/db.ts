@@ -229,6 +229,12 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_registrations_lead ON registrations(lead_id);
     `,
   },
+  {
+    version: 6,
+    sql: `
+      ALTER TABLE registrations ADD COLUMN source_json TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

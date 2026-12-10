@@ -86,7 +86,7 @@ export function RegistrationsBoard({ rows, canMatch }: { rows: CrmRegistration[]
     }
 
     setNotice(
-      `${toPersianDigits(String(result.data.total))} ثبت‌نام بررسی شد: ${toPersianDigits(String(result.data.matched))} تطبیق، ${toPersianDigits(String(result.data.ambiguous))} چند گزینه، ${toPersianDigits(String(result.data.pending))} بدون تطبیق، ${toPersianDigits(String(result.data.updated))} تکراری.`,
+      `${toPersianDigits(String(result.data.total))} ثبت‌نام بررسی شد: ${toPersianDigits(String(result.data.matched))} تطبیق، ${toPersianDigits(String(result.data.ambiguous))} چند گزینه، ${toPersianDigits(String(result.data.pending))} بدون تطبیق، ${toPersianDigits(String(result.data.updated))} تکراری و ${toPersianDigits(String(result.data.rematched))} تطبیق تازه از همگام‌سازی‌های قبل.`,
     );
     router.refresh();
   };
