@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, BarChart3, BookOpen, Library, Settings2, ShoppingBag, Users } from "lucide-react";
+import { ArrowLeft, BarChart3, BookOpen, DatabaseBackup, Library, Settings2, ShoppingBag, Users } from "lucide-react";
 import { PageHeader } from "@/components/panel/page-header";
 import { Card } from "@/components/ui/card";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -16,6 +16,7 @@ const tiles = [
   { href: "/panel/market/orders", title: "سفارشات", note: "ثبت سفارش چندکتابی با وضعیت تحویل هر کتاب", icon: ShoppingBag },
   { href: "/panel/market/customers", title: "مشتریان", note: "پروندهٔ مشتری، مانده و ادغام تکراری‌ها", icon: Users },
   { href: "/panel/market/stats", title: "داده‌ها و آمار", note: "فروش، سود و کتاب‌های در انتظار تحویل", icon: BarChart3 },
+  { href: "/panel/market/data", title: "داده‌ها و پشتیبان", note: "ورود و خروجی اکسل، و پشتیبان‌گیری پایگاه‌داده", icon: DatabaseBackup },
 ];
 
 // farnoudhosseini */ Home of the library module: four sections plus the live storage counts.
@@ -30,7 +31,7 @@ export default function LibraryHomePage() {
         icon={Library}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {tiles.map(({ href, title, note, icon: Icon }) => (
           <Link key={href} href={href} className="group">
             <Card className="flex h-full items-center gap-3 p-4 transition-colors hover:border-primary-20">

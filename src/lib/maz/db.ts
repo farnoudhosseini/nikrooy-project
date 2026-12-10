@@ -115,6 +115,23 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(name_norm);
     `,
   },
+  {
+    version: 2,
+    sql: `
+      CREATE TABLE IF NOT EXISTS import_batches (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        rows_json TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        applied_at TEXT,
+        result_json TEXT
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_batches_fingerprint ON import_batches(kind, fingerprint);
+    `,
+  },
 ];
 
 function migrate(db: DatabaseSync) {
@@ -163,6 +180,14 @@ export function withTransaction<T>(run: (db: DatabaseSync) => T): T {
     db.exec("ROLLBACK");
     throw error;
   }
+}
+
+// farnoudhosseini */ A backup restore swaps the file, so the open connection must close first.
+export function resetDb() {
+  if (!connection) return;
+
+  connection.close();
+  connection = null;
 }
 
 export function newId(prefix: string): string {
