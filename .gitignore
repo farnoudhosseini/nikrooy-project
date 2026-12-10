@@ -31,3 +31,6 @@ yarn-error.log*
 
 # library module database
 /data/
+
+# crm backups
+/backups/

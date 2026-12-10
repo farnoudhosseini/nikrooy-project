@@ -1,0 +1,195 @@
+// farnoudhosseini */ Integration test of the CRM server layer. It runs on a temporary database: login and sessions,
+// the permission checks, messages with their notice, the local assistant answer and the export scope.
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+const DB_PATH = join(tmpdir(), `crm-test-${Date.now()}.sqlite`);
+process.env.CRM_DB_PATH = DB_PATH;
+process.env.CRM_AI_API_KEY = "";
+
+type AuthModule = typeof import("../src/lib/crm/auth");
+type DirectoryModule = typeof import("../src/lib/crm/directory");
+type MessagesModule = typeof import("../src/lib/crm/messages");
+type AssistantModule = typeof import("../src/lib/crm/assistant");
+type ReportsModule = typeof import("../src/lib/crm/reports");
+type DbModule = typeof import("../src/lib/crm/db");
+
+let auth: AuthModule;
+let directory: DirectoryModule;
+let messages: MessagesModule;
+let assistant: AssistantModule;
+let reports: ReportsModule;
+let db: DbModule;
+
+const SEED_PASSWORD = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
+
+beforeAll(async () => {
+  db = await import("../src/lib/crm/db");
+  auth = await import("../src/lib/crm/auth");
+  directory = await import("../src/lib/crm/directory");
+  messages = await import("../src/lib/crm/messages");
+  assistant = await import("../src/lib/crm/assistant");
+  reports = await import("../src/lib/crm/reports");
+});
+
+afterAll(() => {
+  db.resetDb();
+  for (const suffix of ["", "-wal", "-shm"]) rmSync(`${DB_PATH}${suffix}`, { force: true });
+});
+
+function admin() {
+  const user = directory.getUser("user-admin");
+  if (!user) throw new Error("seed admin is missing");
+  return user;
+}
+
+function staff(username: string, role: "sales_agent" | "accountant") {
+  const result = directory.saveUser(
+    { name: username, username, phone: "", role, branchId: "", active: true },
+    admin(),
+  );
+  expect(result.ok).toBe(true);
+
+  const created = directory.listUsers(admin()).find((user) => user.username === username);
+  if (!created) throw new Error("staff was not created");
+
+  return created;
+}
+
+describe("login and sessions", () => {
+  test("the seeded admin signs in and gets a username", () => {
+    expect(admin().username).toBe("admin");
+    expect(admin().mustChangePassword).toBe(true);
+
+    const result = auth.authenticate({ username: "ADMIN", password: SEED_PASSWORD });
+    expect(result.ok).toBe(true);
+  });
+
+  test("a wrong password gives the same message and no session", () => {
+    const result = auth.authenticate({ username: "admin", password: "not-the-password" });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe("نام کاربری یا گذرواژه درست نیست.");
+  });
+
+  test("a session names its account and stops after revoke", () => {
+    const { token } = auth.createSession("user-admin");
+    expect(auth.sessionUser(token)?.id).toBe("user-admin");
+
+    auth.revokeSessions("user-admin");
+    expect(auth.sessionUser(token)).toBeNull();
+  });
+
+  test("a password change refreshes the flag and the hash", () => {
+    const before = auth.authenticate({ username: "admin", password: SEED_PASSWORD });
+    expect(before.ok).toBe(true);
+
+    auth.changeOwnPassword("user-admin", SEED_PASSWORD, "Admin@123456");
+    expect(directory.getUser("user-admin")?.mustChangePassword).toBe(false);
+    expect(auth.authenticate({ username: "admin", password: "Admin@123456" }).ok).toBe(true);
+  });
+
+  test("five wrong tries close the login for a while", () => {
+    const user = staff("limit-user", "sales_agent");
+
+    for (let index = 0; index < 5; index += 1) {
+      expect(auth.authenticate({ username: user.username, password: `wrong-${index}` }).ok).toBe(false);
+    }
+
+    const blocked = auth.authenticate({ username: user.username, password: SEED_PASSWORD });
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) expect(blocked.error).toContain("دقیقه بعد");
+  });
+});
+
+describe("permissions on the real account", () => {
+  test("an agent cannot create an account", () => {
+    const agent = staff("permission-agent", "sales_agent");
+    const result = directory.saveUser({ name: "دوم", username: "other", phone: "", role: "observer", branchId: "", active: true }, agent);
+
+    expect(result.ok).toBe(false);
+  });
+
+  test("each role exports only the files of its scope", () => {
+    const agent = staff("export-agent", "sales_agent");
+    const accountant = staff("export-accountant", "accountant");
+
+    // An agent sees his own sales, his own leads and his own row.
+    expect(reports.reportKindAllowed(agent, "sales")).toBe(true);
+    expect(reports.reportKindAllowed(agent, "leads")).toBe(true);
+
+    // An accountant sees the money, not the leads and not the agent indices.
+    expect(reports.reportKindAllowed(accountant, "sales")).toBe(true);
+    expect(reports.reportKindAllowed(accountant, "leads")).toBe(false);
+    expect(reports.reportKindAllowed(accountant, "agents")).toBe(false);
+
+    expect(reports.reportKindAllowed(admin(), "leads")).toBe(true);
+    expect(reports.reportKindAllowed(admin(), "agents")).toBe(true);
+  });
+
+  test("the admin sets a password and the old session stops", () => {
+    const user = staff("reset-target", "accountant");
+    const { token } = auth.createSession(user.id);
+
+    const result = directory.setUserPassword(user.id, "Fresh@123456", admin());
+    expect(result.ok).toBe(true);
+    expect(auth.sessionUser(token)).toBeNull();
+    expect(auth.authenticate({ username: user.username, password: "Fresh@123456" }).ok).toBe(true);
+  });
+});
+
+describe("internal messages", () => {
+  test("a message reaches the receiver with a notice and a read state", () => {
+    const sender = admin();
+    const receiver = staff("message-target", "sales_agent");
+
+    const sent = messages.sendMessage({ toId: receiver.id, body: "سلام، پروندهٔ تازه را ببین." }, sender);
+    expect(sent.ok).toBe(true);
+    expect(messages.unreadMessages(receiver)).toBe(1);
+
+    const inbox = messages.inbox(receiver);
+    expect(inbox.length).toBe(1);
+    expect(inbox[0]?.fromName).toBe(sender.name);
+
+    const notice = db
+      .getDb()
+      .prepare("SELECT title FROM notifications WHERE user_id = ? AND kind = 'message'")
+      .get(receiver.id) as { title: string } | undefined;
+    expect(notice?.title).toContain(sender.name);
+
+    const read = messages.markMessageRead(inbox[0]!.id, receiver);
+    expect(read.ok).toBe(true);
+    expect(messages.unreadMessages(receiver)).toBe(0);
+  });
+
+  test("a message to an inactive account is refused", () => {
+    const target = staff("inactive-target", "observer");
+    directory.setUserActive(target.id, false, admin());
+
+    const result = messages.sendMessage({ toId: target.id, body: "پیام" }, admin());
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe("assistant", () => {
+  test("without a model key it answers from the brief of the role", async () => {
+    const result = await assistant.askAssistant("نرخ تبدیل چقدر است؟", admin());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.source).toBe("local");
+      expect(result.data.body).toContain("نرخ تبدیل");
+    }
+  });
+
+  test("the history belongs to one account", async () => {
+    const agent = staff("assistant-agent", "sales_agent");
+    await assistant.askAssistant("پیگیری‌ها چطور است؟", agent);
+
+    expect(assistant.listAssistantMessages(agent).length).toBe(1);
+    expect(assistant.listAssistantMessages(admin()).every((item) => item.id !== assistant.listAssistantMessages(agent)[0]?.id)).toBe(true);
+
+    assistant.clearAssistantHistory(agent);
+    expect(assistant.listAssistantMessages(agent).length).toBe(0);
+  });
+});
