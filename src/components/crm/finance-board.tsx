@@ -12,11 +12,9 @@ import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
 import { formatJalaliDate } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
-import { managerBasisLabels, paymentMethodLabels } from "@/lib/crm/finance-labels";
+import { formatMoney, managerBasisLabels, paymentMethodLabels } from "@/lib/crm/finance-labels";
 import { createSaleAction } from "@/lib/crm/finance-actions";
 import type { FinanceReport, Sale } from "@/lib/crm/types";
-
-const money = (value: number) => `${toPersianDigits(value.toLocaleString("en-US"))} تومان`;
 
 export function FinanceBoard({
   sales,
@@ -67,11 +65,11 @@ export function FinanceBoard({
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {[
             { label: "فروش باز", value: toPersianDigits(String(report.sales)) },
-            { label: "مبلغ قرارداد", value: money(report.totalAmount) },
-            { label: "وصول‌شده", value: money(report.paid) },
-            { label: "بدهی", value: money(report.debt) },
-            { label: "پورسانت کارشناسان", value: money(report.agentCommission) },
-            { label: "پورسانت مدیران فروش", value: money(report.managerCommission) },
+            { label: "مبلغ قرارداد", value: formatMoney(report.totalAmount) },
+            { label: "وصول‌شده", value: formatMoney(report.paid) },
+            { label: "بدهی", value: formatMoney(report.debt) },
+            { label: "پورسانت کارشناسان", value: formatMoney(report.agentCommission) },
+            { label: "پورسانت مدیران فروش", value: formatMoney(report.managerCommission) },
           ].map((item) => (
             <Card key={item.label} className="p-3">
               <p className="text-[10px] text-neutral-50">{item.label}</p>
@@ -102,7 +100,7 @@ export function FinanceBoard({
           <p className="text-[10px] text-neutral-50">
             {report.byMethod
               .filter((row) => row.amount > 0)
-              .map((row) => `${paymentMethodLabels[row.method]}: ${money(row.amount)}`)
+              .map((row) => `${paymentMethodLabels[row.method]}: ${formatMoney(row.amount)}`)
               .join(" — ")}
           </p>
         ) : null}
@@ -152,15 +150,15 @@ export function FinanceBoard({
                       {sale.agentName || "بدون کارشناس"}
                       <p className="text-[10px] text-neutral-40">{sale.branchName || "—"}</p>
                     </td>
-                    <td className="px-3 py-2 text-neutral-80">{money(sale.totalAmount)}</td>
-                    <td className="px-3 py-2 text-success">{money(sale.paid)}</td>
-                    <td className={cn("px-3 py-2", sale.debt > 0 ? "text-warning" : "text-neutral-50")}>{money(sale.debt)}</td>
+                    <td className="px-3 py-2 text-neutral-80">{formatMoney(sale.totalAmount)}</td>
+                    <td className="px-3 py-2 text-success">{formatMoney(sale.paid)}</td>
+                    <td className={cn("px-3 py-2", sale.debt > 0 ? "text-warning" : "text-neutral-50")}>{formatMoney(sale.debt)}</td>
                     <td className="px-3 py-2 text-neutral-70">
-                      {sale.commission ? money(sale.commission.agentAmount) : "—"}
+                      {sale.commission ? formatMoney(sale.commission.agentAmount) : "—"}
                       {sale.commission ? <p className="text-[10px] text-neutral-40">{toPersianDigits(String(sale.commission.agentRate))}٪</p> : null}
                     </td>
                     <td className="px-3 py-2 text-neutral-70">
-                      {sale.commission ? money(sale.commission.managerAmount) : "—"}
+                      {sale.commission ? formatMoney(sale.commission.managerAmount) : "—"}
                       {sale.commission ? (
                         <p className="text-[10px] text-neutral-40">
                           {toPersianDigits(String(sale.commission.managerRate))}٪ روی {managerBasisLabels[sale.commission.managerBasis]}

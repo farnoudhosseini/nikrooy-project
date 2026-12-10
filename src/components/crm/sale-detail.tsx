@@ -11,11 +11,9 @@ import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
 import { formatJalaliDate, formatJalaliDateTime } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
-import { managerBasisLabels, paymentMethodLabels, paymentMethods } from "@/lib/crm/finance-labels";
+import { formatMoney, managerBasisLabels, paymentMethodLabels, paymentMethods } from "@/lib/crm/finance-labels";
 import { addPaymentAction, cancelSaleAction, correctPaymentAction } from "@/lib/crm/finance-actions";
 import type { Sale } from "@/lib/crm/types";
-
-const money = (value: number) => `${toPersianDigits(value.toLocaleString("en-US"))} تومان`;
 
 export function SaleDetail({
   sale,
@@ -111,15 +109,15 @@ export function SaleDetail({
           <div className="ms-auto grid gap-2 text-[11px] sm:grid-cols-3">
             <span className="rounded-lg bg-neutral-4 px-3 py-2">
               مبلغ قرارداد
-              <b className="mt-1 block text-neutral-90">{money(sale.totalAmount)}</b>
+              <b className="mt-1 block text-neutral-90">{formatMoney(sale.totalAmount)}</b>
             </span>
             <span className="rounded-lg bg-success/10 px-3 py-2">
               وصولی
-              <b className="mt-1 block text-success">{money(sale.paid)}</b>
+              <b className="mt-1 block text-success">{formatMoney(sale.paid)}</b>
             </span>
             <span className="rounded-lg bg-warning/10 px-3 py-2">
               بدهی
-              <b className="mt-1 block text-warning">{money(sale.debt)}</b>
+              <b className="mt-1 block text-warning">{formatMoney(sale.debt)}</b>
             </span>
           </div>
 
@@ -128,8 +126,8 @@ export function SaleDetail({
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <BadgeCheck className="size-3.5 text-primary-50" strokeWidth={2} aria-hidden="true" />
                 قاعدهٔ {formatJalaliDate(sale.commission.effectiveFrom)}: کارشناس {toPersianDigits(String(sale.commission.agentRate))}٪ ={" "}
-                {money(sale.commission.agentAmount)} — مدیر فروش {toPersianDigits(String(sale.commission.managerRate))}٪ روی{" "}
-                {managerBasisLabels[sale.commission.managerBasis]} = {money(sale.commission.managerAmount)}
+                {formatMoney(sale.commission.agentAmount)} — مدیر فروش {toPersianDigits(String(sale.commission.managerRate))}٪ روی{" "}
+                {managerBasisLabels[sale.commission.managerBasis]} = {formatMoney(sale.commission.managerAmount)}
                 {sale.managerName ? ` (${sale.managerName})` : ""}
               </span>
             ) : (
@@ -211,7 +209,7 @@ export function SaleDetail({
               <tbody>
                 {sale.payments.map((payment) => (
                   <tr key={payment.id} className={cn("border-t border-neutral-10 align-top", payment.reversed && "opacity-60")}>
-                    <td className={cn("px-3 py-2 font-medium", payment.reversed ? "text-neutral-50 line-through" : "text-neutral-90")}>{money(payment.amount)}</td>
+                    <td className={cn("px-3 py-2 font-medium", payment.reversed ? "text-neutral-50 line-through" : "text-neutral-90")}>{formatMoney(payment.amount)}</td>
                     <td className="px-3 py-2 text-neutral-60">{paymentMethodLabels[payment.method]}</td>
                     <td className="px-3 py-2 text-neutral-50" dir="ltr">
                       {payment.receiptNo || "—"}

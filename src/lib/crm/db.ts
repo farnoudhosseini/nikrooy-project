@@ -329,23 +329,22 @@ function seed(db: DatabaseSync) {
   const insert = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   for (const [key, value] of Object.entries(defaults)) insert.run(key, value);
 
-  // farnoudhosseini */ One starting rule, so the first sale has a rate of its own time.
+  // farnoudhosseini */ One starting rule from the current settings, so the first sale has a rate of its own time.
   const rules = db.prepare("SELECT COUNT(*) AS count FROM commission_rules").get() as { count: number };
   if (Number(rules.count) === 0) {
-    const rate = db.prepare("SELECT value FROM settings WHERE key = 'default_commission_rate'").get() as { value: string } | undefined;
-    const basis = db.prepare("SELECT value FROM settings WHERE key = 'manager_commission_basis'").get() as { value: string } | undefined;
-    const managerRate = db.prepare("SELECT value FROM settings WHERE key = 'manager_commission_rate'").get() as
-      | { value: string }
-      | undefined;
+    const stored = db
+      .prepare("SELECT key, value FROM settings WHERE key IN ('default_commission_rate', 'manager_commission_basis', 'manager_commission_rate')")
+      .all() as { key: string; value: string }[];
+    const valueOf = (key: string, fallback: string) => stored.find((row) => row.key === key)?.value ?? fallback;
 
     db.prepare(
       "INSERT INTO commission_rules (id, effective_from, agent_rate, manager_basis, manager_rate, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)",
     ).run(
       "rule-base",
       new Date().toISOString().slice(0, 10),
-      Number(rate?.value ?? "6"),
-      basis?.value === "commission" ? "commission" : "sales",
-      Number(managerRate?.value ?? "2"),
+      Number(valueOf("default_commission_rate", "6")),
+      valueOf("manager_commission_basis", "sales") === "commission" ? "commission" : "sales",
+      Number(valueOf("manager_commission_rate", "2")),
       "قاعدهٔ شروع؛ مدیر کل می‌تواند نسخهٔ تازه بسازد.",
       timestamp,
     );

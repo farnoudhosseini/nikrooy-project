@@ -5,7 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { getDb, newId, withTransaction } from "./db";
 import { recordAudit } from "./audit";
 import { can } from "./permissions";
-import { getLead } from "./leads";
+import { getLead, listLeads } from "./leads";
 import { protectedStage } from "./lead-stages";
 import { commissionFor } from "./commission";
 import type {
@@ -172,19 +172,15 @@ export function getSale(actor: CrmUser, saleId: string): Sale | null {
 
 // farnoudhosseini */ Only a lead that already has the protected stage can turn into a sale, and only once.
 export function saleCandidates(actor: CrmUser): { id: string; code: string; fullName: string; ownerName: string }[] {
-  if (!canSeeFinance(actor) && !can(actor.role, "sale.record")) return [];
+  if (!can(actor.role, "sale.record")) return [];
 
-  const rows = getDb()
-    .prepare(
-      `SELECT l.id, l.code, l.full_name, COALESCE(u.name, '') AS owner_name
-         FROM leads l LEFT JOIN users u ON u.id = l.owner_id
-        WHERE l.archived = 0 AND l.stage = ?
-          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.lead_id = l.id AND s.status = 'open')
-     ORDER BY l.updated_at DESC LIMIT 200`,
-    )
-    .all(protectedStage) as { id: string; code: string; full_name: string; owner_name: string }[];
+  const open = new Set(
+    (getDb().prepare("SELECT lead_id FROM sales WHERE status = 'open'").all() as { lead_id: string }[]).map((row) => row.lead_id),
+  );
 
-  return rows.map((row) => ({ id: row.id, code: row.code, fullName: row.full_name, ownerName: row.owner_name }));
+  return listLeads(actor, { stage: protectedStage })
+    .filter((lead) => !open.has(lead.id))
+    .map((lead) => ({ id: lead.id, code: lead.code, fullName: lead.fullName, ownerName: lead.ownerName }));
 }
 
 function nextSaleCode(tx: DatabaseSync): string {
@@ -441,6 +437,15 @@ export function financeReport(actor: CrmUser): FinanceReport | null {
 
   const agents = new Map<string, CommissionPerson>();
   const managers = new Map<string, CommissionPerson>();
+  const managerOfBranch = new Map(
+    (getDb().prepare("SELECT id, manager_id FROM branches").all() as { id: string; manager_id: string | null }[]).map((row) => [
+      row.id,
+      row.manager_id,
+    ]),
+  );
+  const names = new Map(
+    (getDb().prepare("SELECT id, name FROM users").all() as { id: string; name: string }[]).map((row) => [row.id, row.name]),
+  );
 
   for (const sale of sales) {
     report.totalAmount += sale.totalAmount;
@@ -466,11 +471,11 @@ export function financeReport(actor: CrmUser): FinanceReport | null {
       agents.set(sale.agentId, row);
     }
 
-    const managerId = managerOf(sale.branchId);
+    const managerId = sale.branchId ? (managerOfBranch.get(sale.branchId) ?? null) : null;
     if (managerId) {
       const row = managers.get(managerId) ?? {
         userId: managerId,
-        name: nameOf(managerId),
+        name: names.get(managerId) ?? "",
         role: "sales_manager" as const,
         sales: 0,
         totalAmount: 0,
@@ -487,37 +492,23 @@ export function financeReport(actor: CrmUser): FinanceReport | null {
 
   const scope = scopeOf(actor);
   const scopeWhere = scope?.where ? `AND ${scope.where}` : "";
-  const scopeParams = scope?.params ?? [];
+  const totals = new Map(
+    (
+      getDb()
+        .prepare(
+          `SELECT p.method AS method, SUM(p.amount) AS amount
+             FROM sale_payments p JOIN sales s ON s.id = p.sale_id
+            WHERE p.status = 'valid' AND s.status = 'open' ${scopeWhere}
+         GROUP BY p.method`,
+        )
+        .all(...(scope?.params ?? [])) as { method: string; amount: number }[]
+    ).map((row) => [row.method, Number(row.amount)]),
+  );
 
-  report.byMethod = methods.map((method) => {
-    const row = getDb()
-      .prepare(
-        `SELECT COALESCE(SUM(p.amount), 0) AS amount
-           FROM sale_payments p JOIN sales s ON s.id = p.sale_id
-          WHERE p.status = 'valid' AND p.method = ? AND s.status = 'open' ${scopeWhere}`,
-      )
-      .get(method, ...scopeParams) as { amount: number };
-
-    return { method, amount: Number(row.amount) };
-  });
+  report.byMethod = methods.map((method) => ({ method, amount: totals.get(method) ?? 0 }));
 
   report.agents = [...agents.values()].sort((first, second) => second.paid - first.paid);
   report.managers = [...managers.values()].sort((first, second) => second.paid - first.paid);
 
   return report;
-}
-
-function managerOf(branchId: string | null): string | null {
-  if (!branchId) return null;
-
-  const row = getDb().prepare("SELECT manager_id FROM branches WHERE id = ?").get(branchId) as
-    | { manager_id: string | null }
-    | undefined;
-
-  return row?.manager_id ?? null;
-}
-
-function nameOf(userId: string): string {
-  const row = getDb().prepare("SELECT name FROM users WHERE id = ?").get(userId) as { name: string } | undefined;
-  return row?.name ?? "";
 }

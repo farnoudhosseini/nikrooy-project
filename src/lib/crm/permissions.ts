@@ -91,7 +91,7 @@ const MATRIX: Record<Capability, CrmRole[]> = {
   "registration.view": ["admin", "sales_manager", "accountant", "observer"],
   "registration.match": ["admin", "sales_manager"],
   "commission.manage": ["admin"],
-  "sale.record": ["admin", "sales_manager", "accountant"],
+  "sale.record": ["admin", "sales_manager"],
   "sale.cancel": ["admin", "accountant"],
   "payment.record": ["admin", "accountant"],
   "payment.correct": ["admin", "accountant"],

@@ -10,11 +10,45 @@ import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
 import { formatJalaliDate } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
-import { managerBasisLabels } from "@/lib/crm/finance-labels";
+import { formatMoney, managerBasisLabels } from "@/lib/crm/finance-labels";
 import { saveCommissionRuleAction } from "@/lib/crm/finance-actions";
 import type { CommissionPerson, CommissionRule } from "@/lib/crm/types";
 
-const money = (value: number) => `${toPersianDigits(value.toLocaleString("en-US"))} تومان`;
+function ShareTable({ title, rows, empty }: { title: string; rows: CommissionPerson[]; empty: string }) {
+  return (
+    <Card className="p-0">
+      <p className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-neutral-90">
+        <BadgePercent className="size-4 text-primary-50" strokeWidth={1.9} aria-hidden="true" />
+        {title}
+      </p>
+
+      {rows.length === 0 ? (
+        <p className="px-3 pb-4 text-[11px] text-neutral-50">{empty}</p>
+      ) : (
+        <table className="w-full text-right text-[11px]">
+          <thead className="bg-neutral-4 text-neutral-60">
+            <tr>
+              <th className="px-3 py-2 font-medium">نام</th>
+              <th className="px-3 py-2 font-medium">فروش</th>
+              <th className="px-3 py-2 font-medium">وصولی</th>
+              <th className="px-3 py-2 font-medium">پورسانت</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.userId} className="border-t border-neutral-10">
+                <td className="px-3 py-2 text-neutral-90">{row.name}</td>
+                <td className="px-3 py-2 text-neutral-60">{toPersianDigits(String(row.sales))}</td>
+                <td className="px-3 py-2 text-neutral-60">{formatMoney(row.paid)}</td>
+                <td className="px-3 py-2 font-medium text-success">{formatMoney(row.commission)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+}
 
 export function CommissionBoard({
   rules,
@@ -67,70 +101,12 @@ export function CommissionBoard({
       {notice ? <p className="text-[11px] font-medium text-success">{notice}</p> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-0">
-          <p className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-neutral-90">
-            <BadgePercent className="size-4 text-primary-50" strokeWidth={1.9} aria-hidden="true" />
-            پورسانت کارشناسان (روی وصولی)
-          </p>
-          {agents.length === 0 ? (
-            <p className="px-3 pb-4 text-[11px] text-neutral-50">هنوز فروشی برای محاسبه نیست.</p>
-          ) : (
-            <table className="w-full text-right text-[11px]">
-              <thead className="bg-neutral-4 text-neutral-60">
-                <tr>
-                  <th className="px-3 py-2 font-medium">کارشناس</th>
-                  <th className="px-3 py-2 font-medium">فروش</th>
-                  <th className="px-3 py-2 font-medium">وصولی</th>
-                  <th className="px-3 py-2 font-medium">پورسانت</th>
-                </tr>
-              </thead>
-              <tbody>
-                {agents.map((row) => (
-                  <tr key={row.userId} className="border-t border-neutral-10">
-                    <td className="px-3 py-2 text-neutral-90">{row.name}</td>
-                    <td className="px-3 py-2 text-neutral-60">{toPersianDigits(String(row.sales))}</td>
-                    <td className="px-3 py-2 text-neutral-60">{money(row.paid)}</td>
-                    <td className="px-3 py-2 font-medium text-success">{money(row.commission)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
-
-        <Card className="p-0">
-          <p className="flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-neutral-90">
-            <BadgePercent className="size-4 text-primary-50" strokeWidth={1.9} aria-hidden="true" />
-            پورسانت مدیران فروش
-          </p>
-          {managers.length === 0 ? (
-            <p className="px-3 pb-4 text-[11px] text-neutral-50">
-              هنوز فروشی برای محاسبه نیست یا شعبهٔ آن فروش مدیر فروش ندارد؛ در این حالت پورسانت مدیر در گزارش مالی می‌ماند و به
-              کسی نسبت داده نمی‌شود.
-            </p>
-          ) : (
-            <table className="w-full text-right text-[11px]">
-              <thead className="bg-neutral-4 text-neutral-60">
-                <tr>
-                  <th className="px-3 py-2 font-medium">مدیر</th>
-                  <th className="px-3 py-2 font-medium">فروش</th>
-                  <th className="px-3 py-2 font-medium">وصولی</th>
-                  <th className="px-3 py-2 font-medium">پورسانت</th>
-                </tr>
-              </thead>
-              <tbody>
-                {managers.map((row) => (
-                  <tr key={row.userId} className="border-t border-neutral-10">
-                    <td className="px-3 py-2 text-neutral-90">{row.name}</td>
-                    <td className="px-3 py-2 text-neutral-60">{toPersianDigits(String(row.sales))}</td>
-                    <td className="px-3 py-2 text-neutral-60">{money(row.paid)}</td>
-                    <td className="px-3 py-2 font-medium text-success">{money(row.commission)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
+        <ShareTable title="پورسانت کارشناسان (روی وصولی)" rows={agents} empty="هنوز فروشی برای محاسبه نیست." />
+        <ShareTable
+          title="پورسانت مدیران فروش"
+          rows={managers}
+          empty="فروشی برای محاسبه نیست، یا شعبهٔ آن فروش مدیر فروش ندارد؛ در این حالت پورسانت مدیر در جمع گزارش مالی می‌ماند."
+        />
       </div>
 
       {canManage ? (

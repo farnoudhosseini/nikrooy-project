@@ -3,8 +3,8 @@
 // farnoudhosseini */ Server actions of the finance screens. Each one reads the current account first; the service
 // checks the permission and the scope again, so a direct call from the browser changes nothing.
 import { revalidatePath } from "next/cache";
-import { addPayment, cancelSale, correctPayment, createSale, financeReport, listSales, saleCandidates } from "./finance";
-import { listCommissionRules, saveCommissionRule } from "./commission";
+import { addPayment, cancelSale, correctPayment, createSale } from "./finance";
+import { saveCommissionRule } from "./commission";
 import { getCurrentUser } from "./session";
 
 function refresh(saleId?: string) {
@@ -63,12 +63,3 @@ export async function saveCommissionRuleAction(input: {
   return result;
 }
 
-export async function saleCandidatesAction() {
-  const actor = await getCurrentUser();
-  return saleCandidates(actor);
-}
-
-export async function financeSnapshotAction() {
-  const actor = await getCurrentUser();
-  return { sales: listSales(actor), report: financeReport(actor), rules: listCommissionRules(actor) };
-}
