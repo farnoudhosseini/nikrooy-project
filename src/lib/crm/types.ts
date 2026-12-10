@@ -278,6 +278,32 @@ export type FinanceReport = {
   managers: CommissionPerson[];
 };
 
+// farnoudhosseini */ Two independent indices of one agent: how many of his leads became a registration, and how
+// fast his first contact happened. Neither number is built from the other.
+export type AgentIndex = {
+  userId: string;
+  name: string;
+  role: CrmRole;
+  leads: number;
+  registered: number;
+  conversion: number;
+  contacted: number;
+  firstContactHours: number | null;
+};
+
+export type ReportKind = "leads" | "agents" | "sales";
+
+export type RoleDashboard = {
+  leads: { total: number; registered: number; conversion: number; byStage: { stage: LeadStage; count: number }[] } | null;
+  followups: { open: number; overdue: number } | null;
+  registrations: { pending: number; ambiguous: number } | null;
+  finance: FinanceReport | null;
+  agents: AgentIndex[] | null;
+  branches: { total: number; active: number } | null;
+  users: { total: number; active: number } | null;
+  lastAudit: AuditEntry | null;
+};
+
 export type RegistrationSyncOutcome = {
   total: number;
   matched: number;
