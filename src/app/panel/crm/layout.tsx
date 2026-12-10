@@ -1,20 +1,26 @@
 import type { ReactNode } from "react";
 import { CrmShell } from "@/components/crm/crm-shell";
-import { activeUsers } from "@/lib/crm/directory";
+import { ChangePasswordForm } from "@/components/crm/change-password-form";
 import { notificationsFor, unreadNotifications } from "@/lib/crm/notifications";
 import { getCurrentUser } from "@/lib/crm/session";
 
 export const dynamic = "force-dynamic";
 
-// farnoudhosseini */ Shell of the Sayareh CRM: the account card and the section tabs wrap every CRM page.
+// farnoudhosseini */ Shell of the Sayareh CRM. A page needs a real session; an account that still has its starting
+// password sees only the form that replaces it, so a shared password cannot stay in use.
 export default async function CrmLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
-  const users = activeUsers();
 
   return (
     <div className="flex flex-col gap-4 md:gap-6">
-      <CrmShell user={user} users={users} notifications={notificationsFor(user)} unread={unreadNotifications(user)} />
-      {children}
+      <CrmShell user={user} notifications={notificationsFor(user)} unread={unreadNotifications(user)} />
+      {user.mustChangePassword ? (
+        <div className="flex justify-center">
+          <ChangePasswordForm forced />
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }

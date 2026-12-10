@@ -12,6 +12,7 @@ import {
   FileUp,
   History,
   LayoutDashboard,
+  LogOut,
   Settings2,
   ShieldCheck,
   UserRound,
@@ -21,7 +22,7 @@ import {
 import { NotificationsMenu } from "@/components/crm/notifications-menu";
 import { cn } from "@/lib/cn";
 import { roleLabels } from "@/lib/crm/permissions";
-import { switchUserAction } from "@/lib/crm/actions";
+import { logoutAction } from "@/lib/crm/auth-actions";
 import type { CrmUser, NotificationItem } from "@/lib/crm/types";
 
 const tabs = [
@@ -39,16 +40,14 @@ const tabs = [
   { href: "/panel/crm/settings", label: "تنظیمات", icon: Settings2 },
 ];
 
-// farnoudhosseini */ Chrome of the CRM: section tabs and the account card. Until the user system is connected,
-// the card also switches the active account for testing.
+// farnoudhosseini */ Chrome of the CRM: section tabs and the real account card. The account comes from the login
+// session; the card only links to it and signs out.
 export function CrmShell({
   user,
-  users,
   notifications,
   unread,
 }: {
   user: CrmUser;
-  users: CrmUser[];
   notifications: NotificationItem[];
   unread: number;
 }) {
@@ -56,9 +55,10 @@ export function CrmShell({
   const router = useRouter();
   const [pending, setPending] = useState(false);
 
-  const change = async (id: string) => {
+  const signOut = async () => {
     setPending(true);
-    await switchUserAction(id);
+    await logoutAction();
+    router.replace("/login");
     router.refresh();
     setPending(false);
   };
@@ -103,19 +103,23 @@ export function CrmShell({
             </p>
           </div>
 
-          <select
-            value={user.id}
-            disabled={pending}
-            onChange={(event) => void change(event.target.value)}
-            className="h-8 rounded-lg border border-neutral-10 bg-white px-2 text-[10px] text-neutral-60"
-            title="انتخاب حساب برای محیط توسعه"
+          <Link
+            href="/panel/crm/account"
+            className="rounded-lg border border-neutral-10 px-2 py-1 text-[10px] text-neutral-50 transition hover:border-primary-30 hover:text-primary-50"
           >
-            {users.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name} — {roleLabels[item.role]}
-              </option>
-            ))}
-          </select>
+            حساب من
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            disabled={pending}
+            className="inline-flex items-center gap-1 rounded-lg border border-neutral-10 px-2 py-1 text-[10px] text-neutral-50 transition hover:border-error hover:text-error disabled:opacity-50"
+            title="خروج از حساب"
+          >
+            <LogOut className="size-3" strokeWidth={2} aria-hidden="true" />
+            خروج
+          </button>
         </div>
       </div>
     </div>

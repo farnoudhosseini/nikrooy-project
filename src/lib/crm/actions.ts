@@ -3,20 +3,11 @@
 // farnoudhosseini */ Server actions of the CRM base. Each one reads the current account, then the service checks
 // the permission again, so the browser cannot bypass a rule by calling the action directly.
 import { revalidatePath } from "next/cache";
-import { getUser, saveBranch, saveUser, setBranchActive, setUserActive } from "./directory";
-import { getCurrentUser, setSessionUser } from "./session";
+import { saveBranch, saveUser, setBranchActive, setUserActive } from "./directory";
+import { getCurrentUser } from "./session";
 import { saveCrmSettings } from "./settings";
 import type { CrmRole } from "./permissions";
 import type { CrmSettings } from "./types";
-
-export async function switchUserAction(userId: string) {
-  const user = getUser(userId);
-  if (!user || !user.active) return { ok: false as const, error: "این حساب فعال نیست." };
-
-  await setSessionUser(user.id);
-  revalidatePath("/panel/crm");
-  return { ok: true as const, data: undefined };
-}
 
 export async function saveBranchAction(input: {
   id?: string;
@@ -46,6 +37,7 @@ export async function setBranchActiveAction(branchId: string, active: boolean) {
 export async function saveUserAction(input: {
   id?: string;
   name: string;
+  username: string;
   phone: string;
   role: CrmRole;
   branchId: string;

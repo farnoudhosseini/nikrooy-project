@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { hashPassword } from "./password";
 
 const DB_PATH = process.env.CRM_DB_PATH ?? join(process.cwd(), "data", "crm.sqlite");
 
@@ -297,6 +298,37 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_payment_corrections_sale ON payment_corrections(sale_id, at);
     `,
   },
+  {
+    version: 8,
+    sql: `
+      ALTER TABLE users ADD COLUMN username TEXT NOT NULL DEFAULT '';
+      ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT '';
+      ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE users ADD COLUMN password_changed_at TEXT;
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username) WHERE username <> '';
+
+      CREATE TABLE IF NOT EXISTS sessions (
+        token_hash TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        last_seen_at TEXT NOT NULL,
+        user_agent TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS login_attempts (
+        id TEXT PRIMARY KEY,
+        username TEXT NOT NULL,
+        ip TEXT NOT NULL DEFAULT '',
+        ok INTEGER NOT NULL,
+        at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, expires_at);
+      CREATE INDEX IF NOT EXISTS idx_login_attempts_name ON login_attempts(username, at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
@@ -316,6 +348,34 @@ function seed(db: DatabaseSync) {
     db.prepare(
       "INSERT INTO users (id, name, phone, role, branch_id, active, external_id, created_at, updated_at) VALUES (?, ?, '', 'admin', ?, 1, NULL, ?, ?)",
     ).run("user-admin", "مدیر کل", "branch-main", timestamp, timestamp);
+  }
+
+  // farnoudhosseini */ Every account needs a login. Accounts made before this migration get a username and one
+  // starting password; the first login asks the person to choose a password of his own.
+  const fresh = db.prepare("SELECT id, role, phone FROM users WHERE username = ''").all() as {
+    id: string;
+    role: string;
+    phone: string;
+  }[];
+  const used = new Set(
+    (db.prepare("SELECT username FROM users WHERE username <> ''").all() as { username: string }[]).map((row) => row.username.toLowerCase()),
+  );
+  const starter = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
+  let counter = 1;
+
+  for (const row of fresh) {
+    let candidate = row.role === "admin" ? "admin" : `user${counter}`;
+    while (used.has(candidate)) {
+      counter += 1;
+      candidate = row.role === "admin" && !used.has("admin") ? "admin" : `user${counter}`;
+    }
+
+    db.prepare(
+      "UPDATE users SET username = ?, password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?",
+    ).run(candidate, hashPassword(starter), timestamp, row.id);
+
+    used.add(candidate);
+    counter += 1;
   }
 
   const defaults: Record<string, string> = {

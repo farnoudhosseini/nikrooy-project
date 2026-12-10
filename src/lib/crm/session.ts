@@ -1,27 +1,49 @@
-// farnoudhosseini */ Current user of the CRM. The real account comes from the user management system; until it
-// is connected, the account is chosen here and kept in a cookie. Only this file changes on integration.
-import { cookies } from "next/headers";
-import { firstActiveAdmin, getUser } from "./directory";
+// farnoudhosseini */ The current account of the CRM. It comes from the real login: the cookie holds a session
+// token, and the session row in the database names the person. No development switcher is left.
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { createSession, deleteSession, sessionUser } from "./auth";
 import type { CrmUser } from "./types";
 
-export const SESSION_COOKIE = "crm_user";
+export const SESSION_COOKIE = "crm_session";
 
-export async function getCurrentUser(): Promise<CrmUser> {
+const COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+};
+
+async function tokenFromCookie(): Promise<string> {
   const store = await cookies();
-  const id = store.get(SESSION_COOKIE)?.value ?? "";
-
-  if (id) {
-    const user = getUser(id);
-    if (user?.active) return user;
-  }
-
-  const admin = firstActiveAdmin();
-  if (admin) return admin;
-
-  throw new Error("هیچ حساب فعالی در سامانهٔ سیاره نیست.");
+  return store.get(SESSION_COOKIE)?.value ?? "";
 }
 
-export async function setSessionUser(userId: string) {
+// farnoudhosseini */ Every screen and action reads the person from the session. A page without a valid session
+// goes to the login screen, so a direct address cannot open the CRM.
+export async function getCurrentUser(): Promise<CrmUser> {
+  const user = sessionUser(await tokenFromCookie());
+  if (!user) redirect("/login");
+
+  return user;
+}
+
+export async function currentUserOrNull(): Promise<CrmUser | null> {
+  return sessionUser(await tokenFromCookie());
+}
+
+export async function startSession(userId: string) {
   const store = await cookies();
-  store.set(SESSION_COOKIE, userId, { httpOnly: true, sameSite: "lax", path: "/" });
+  const agent = (await headers()).get("user-agent") ?? "";
+  const { token } = createSession(userId, agent);
+
+  store.set(SESSION_COOKIE, token, { ...COOKIE_OPTIONS, maxAge: 30 * 24 * 60 * 60 });
+}
+
+export async function endSession() {
+  const token = await tokenFromCookie();
+  if (token) deleteSession(token);
+
+  const store = await cookies();
+  store.delete(SESSION_COOKIE);
 }
