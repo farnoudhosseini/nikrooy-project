@@ -4,19 +4,6 @@ import type { DatabaseSync } from "node:sqlite";
 import { getDb, newId } from "./db";
 import type { AuditEntry } from "./types";
 
-export const entityLabels: Record<string, string> = {
-  branch: "شعبه",
-  user: "کاربر",
-  settings: "تنظیمات",
-};
-
-export const actionLabels: Record<string, string> = {
-  create: "ایجاد",
-  update: "ویرایش",
-  activate: "فعال‌سازی",
-  deactivate: "غیرفعال‌سازی",
-};
-
 export function recordAudit(
   db: DatabaseSync,
   input: {
@@ -44,19 +31,31 @@ export function recordAudit(
   );
 }
 
-export function listAudit(input: { limit?: number; entity?: string } = {}): AuditEntry[] {
+export function listAudit(input: { limit?: number; entity?: string; entityId?: string } = {}): AuditEntry[] {
   const limit = Math.min(Math.max(input.limit ?? 100, 1), 500);
+  const filters: string[] = [];
+  const params: (string | number)[] = [];
+
+  if (input.entity) {
+    filters.push("a.entity = ?");
+    params.push(input.entity);
+  }
+  if (input.entityId) {
+    filters.push("a.entity_id = ?");
+    params.push(input.entityId);
+  }
+
   const rows = getDb()
     .prepare(
       `SELECT a.id, a.entity, a.entity_id, a.action, a.actor_id, a.before_json, a.after_json, a.reason, a.at,
               COALESCE(u.name, '') AS actor_name
          FROM audit_log a
     LEFT JOIN users u ON u.id = a.actor_id
-        ${input.entity ? "WHERE a.entity = ?" : ""}
+        ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""}
      ORDER BY a.at DESC, a.id DESC
         LIMIT ?`,
     )
-    .all(...(input.entity ? [input.entity, limit] : [limit])) as {
+    .all(...params, limit) as {
     id: string;
     entity: string;
     entity_id: string;

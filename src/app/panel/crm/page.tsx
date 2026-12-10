@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Card } from "@/components/ui/card";
 import { can, roleLabels, roleNotes } from "@/lib/crm/permissions";
 import { crmDashboard } from "@/lib/crm/directory";
+import { canSeeLeads, leadSummary } from "@/lib/crm/leads";
+import { leadStageLabels } from "@/lib/crm/lead-stages";
 import { getCurrentUser } from "@/lib/crm/session";
 import { formatJalaliDateTime } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
@@ -17,6 +19,7 @@ export const metadata: Metadata = {
 export default async function CrmHomePage() {
   const user = await getCurrentUser();
   const data = crmDashboard(user);
+  const leads = canSeeLeads(user) ? leadSummary(user) : null;
 
   const links = [
     { href: "/panel/crm/branches", label: "شعب", note: "ایجاد، مدیر فروش و وضعیت فعالیت", icon: Building2, show: can(user.role, "branch.view") },
@@ -65,6 +68,29 @@ export default async function CrmHomePage() {
             ))}
         </div>
       </Card>
+
+      {leads ? (
+        <Card className="p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-neutral-90">سرنخ‌ها</p>
+            <Link href="/panel/crm/leads" className="text-[10px] text-primary-50">
+              فهرست کامل
+            </Link>
+          </div>
+          <p className="mb-2 text-[11px] text-neutral-60">
+            {toPersianDigits(String(leads.active))} سرنخ فعال و {toPersianDigits(String(leads.archived))} آرشیوشده
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {leads.byStage
+              .filter((item) => item.count > 0)
+              .map((item) => (
+                <span key={item.stage} className="rounded-full bg-neutral-4 px-2.5 py-1 text-[10px] text-neutral-70">
+                  {leadStageLabels[item.stage]}: {toPersianDigits(String(item.count))}
+                </span>
+              ))}
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="p-4">
         <p className="mb-2 text-sm font-semibold text-neutral-90">کاربران به تفکیک نقش</p>

@@ -1,5 +1,6 @@
 // farnoudhosseini */ Shared shapes of the CRM. Screens get these from server actions, never from SQL rows.
 import type { CrmRole } from "./permissions";
+import type { LeadStage } from "./lead-stages";
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -50,6 +51,63 @@ export type CrmSettings = {
   managerCommissionBasis: ManagerBasis;
   managerCommissionRate: number;
   commissionNote: string;
+};
+
+export type Lead = {
+  id: string;
+  code: string;
+  fullName: string;
+  phone: string;
+  grade: string;
+  city: string;
+  source: string;
+  intent: string;
+  stage: LeadStage;
+  branchId: string | null;
+  branchName: string;
+  ownerId: string | null;
+  ownerName: string;
+  guardianName: string;
+  guardianPhone: string;
+  note: string;
+  archived: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type LeadInput = {
+  id?: string;
+  fullName: string;
+  phone: string;
+  grade: string;
+  city: string;
+  source: string;
+  intent: string;
+  branchId: string;
+  guardianName: string;
+  guardianPhone: string;
+  note: string;
+};
+
+export type LeadNote = {
+  id: string;
+  body: string;
+  actorName: string;
+  at: string;
+};
+
+export type LeadSummary = {
+  total: number;
+  active: number;
+  archived: number;
+  byStage: { stage: LeadStage; count: number }[];
+};
+
+export type LeadFilter = {
+  search?: string;
+  stage?: LeadStage | "all";
+  ownerId?: string;
+  archived?: boolean;
 };
 
 export type CrmDashboard = {

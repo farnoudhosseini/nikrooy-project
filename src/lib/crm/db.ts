@@ -82,6 +82,51 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
     `,
   },
+  {
+    version: 2,
+    sql: `
+      CREATE TABLE IF NOT EXISTS leads (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        full_name TEXT NOT NULL,
+        phone TEXT NOT NULL,
+        phone_norm TEXT NOT NULL,
+        grade TEXT NOT NULL DEFAULT '',
+        city TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT '',
+        intent TEXT NOT NULL DEFAULT '',
+        stage TEXT NOT NULL DEFAULT 'new',
+        branch_id TEXT REFERENCES branches(id) ON DELETE SET NULL,
+        owner_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+        guardian_name TEXT NOT NULL DEFAULT '',
+        guardian_phone TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        archived INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS lead_notes (
+        id TEXT PRIMARY KEY,
+        lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+        body TEXT NOT NULL,
+        actor_id TEXT,
+        at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS counters (
+        name TEXT PRIMARY KEY,
+        value INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_leads_phone ON leads(phone_norm);
+      CREATE INDEX IF NOT EXISTS idx_leads_owner ON leads(owner_id, stage);
+      CREATE INDEX IF NOT EXISTS idx_leads_branch ON leads(branch_id, stage);
+      CREATE INDEX IF NOT EXISTS idx_leads_archived ON leads(archived, updated_at);
+      CREATE INDEX IF NOT EXISTS idx_lead_notes_lead ON lead_notes(lead_id, at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
