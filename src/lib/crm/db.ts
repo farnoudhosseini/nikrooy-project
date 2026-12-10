@@ -127,6 +127,38 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_lead_notes_lead ON lead_notes(lead_id, at);
     `,
   },
+  {
+    version: 3,
+    sql: `
+      ALTER TABLE leads ADD COLUMN merged_into TEXT;
+      ALTER TABLE leads ADD COLUMN merged_at TEXT;
+
+      CREATE TABLE IF NOT EXISTS import_batches (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        fingerprint TEXT NOT NULL,
+        file_name TEXT NOT NULL,
+        rows_json TEXT NOT NULL,
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        applied_at TEXT,
+        result_json TEXT,
+        UNIQUE (kind, fingerprint)
+      );
+
+      CREATE TABLE IF NOT EXISTS import_failures (
+        id TEXT PRIMARY KEY,
+        batch_id TEXT NOT NULL REFERENCES import_batches(id) ON DELETE CASCADE,
+        line INTEGER NOT NULL,
+        raw TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL,
+        at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_leads_merged ON leads(merged_into, merged_at);
+      CREATE INDEX IF NOT EXISTS idx_import_failures_batch ON import_failures(batch_id, at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

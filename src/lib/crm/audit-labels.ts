@@ -5,6 +5,7 @@ export const entityLabels: Record<string, string> = {
   user: "کاربر",
   settings: "تنظیمات",
   lead: "سرنخ",
+  import_batch: "فایل ورودی",
 };
 
 export const actionLabels: Record<string, string> = {
@@ -18,4 +19,7 @@ export const actionLabels: Record<string, string> = {
   restore: "بازگردانی",
   note: "یادداشت",
   request_archive: "درخواست آرشیو",
+  merge: "ادغام پرونده",
+  merged: "ادغام‌شده در پروندهٔ دیگر",
+  import: "ورود از اکسل",
 };

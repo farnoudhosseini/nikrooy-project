@@ -71,8 +71,61 @@ export type Lead = {
   guardianPhone: string;
   note: string;
   archived: boolean;
+  mergedInto: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+// farnoudhosseini */ A file row that repeats another lead: the manager sees it before he merges.
+export type MergeCandidate = {
+  id: string;
+  code: string;
+  fullName: string;
+  phone: string;
+  ownerName: string;
+  reasons: string[];
+};
+
+export type LeadImportState = "new" | "existing" | "error";
+
+export type LeadImportRow = {
+  line: number;
+  fullName: string;
+  phone: string;
+  city: string;
+  source: string;
+  guardianPhone: string;
+  branchName: string;
+  state: LeadImportState;
+  message: string;
+};
+
+export type LeadImportPreview = {
+  batchId: string;
+  fileName: string;
+  fingerprint: string;
+  rows: LeadImportRow[];
+  summary: { total: number; ready: number; existing: number; error: number };
+  appliedAt: string | null;
+};
+
+export type LeadImportResult = { created: number; skipped: number; failures: number };
+
+export type ImportFailure = {
+  id: string;
+  line: number;
+  reason: string;
+  raw: string;
+  fileName: string;
+  at: string;
+};
+
+export type ImportBatch = {
+  id: string;
+  fileName: string;
+  at: string;
+  appliedAt: string | null;
+  rows: number;
 };
 
 export type LeadInput = {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Phone, RotateCcw, Send, UserRoundCheck } from "lucide-react";
+import { GitMerge, Loader2, Phone, RotateCcw, Send, UserRoundCheck } from "lucide-react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
@@ -14,14 +14,23 @@ import {
   addLeadNoteAction,
   archiveLeadAction,
   assignLeadAction,
+  mergeLeadAction,
   requestLeadArchiveAction,
   restoreLeadAction,
   setLeadStageAction,
 } from "@/lib/crm/leads-actions";
 import { LeadDialog } from "@/components/crm/lead-dialog";
-import type { AuditEntry, Lead, LeadNote } from "@/lib/crm/types";
+import type { AuditEntry, Lead, LeadNote, MergeCandidate } from "@/lib/crm/types";
 
-type Caps = { editBase: boolean; assign: boolean; archive: boolean; requestArchive: boolean; addNote: boolean; changeStage: boolean };
+type Caps = {
+  editBase: boolean;
+  assign: boolean;
+  archive: boolean;
+  requestArchive: boolean;
+  addNote: boolean;
+  changeStage: boolean;
+  merge: boolean;
+};
 
 // farnoudhosseini */ The lead file: who owns it, which stage it is in, every note and every change. Buttons
 // appear only when the role allows them; the server checks again on each call.
@@ -32,6 +41,7 @@ export function LeadDetail({
   history,
   branches,
   caps,
+  mergeCandidates,
 }: {
   lead: Lead;
   owners: { id: string; name: string }[];
@@ -39,6 +49,7 @@ export function LeadDetail({
   history: AuditEntry[];
   branches: { id: string; name: string }[];
   caps: Caps;
+  mergeCandidates: MergeCandidate[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
@@ -47,6 +58,8 @@ export function LeadDetail({
   const [note, setNote] = useState("");
   const [reason, setReason] = useState("");
   const [editing, setEditing] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const [mergeId, setMergeId] = useState("");
 
   const run = async (key: string, action: () => Promise<{ ok: boolean; error?: string }>, message: string) => {
     setBusy(key);
@@ -81,6 +94,7 @@ export function LeadDetail({
               </span>
               <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", leadStageTones[lead.stage])}>{leadStageLabels[lead.stage]}</span>
               {lead.archived ? <span className="rounded-full bg-neutral-10 px-2 py-0.5 text-[10px]">آرشیو</span> : null}
+              {lead.mergedInto ? <span className="rounded-full bg-warning/10 px-2 py-0.5 text-[10px] text-warning">ادغام‌شده در پروندهٔ دیگر</span> : null}
             </p>
           </div>
 
@@ -114,6 +128,17 @@ export function LeadDetail({
               </button>
             ) : null}
 
+            {caps.merge && !lead.archived && mergeCandidates.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => setMerging((value) => !value)}
+                className="inline-flex h-9 items-center gap-1 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50"
+              >
+                <GitMerge className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+                ادغام پروندهٔ تکراری
+              </button>
+            ) : null}
+
             {caps.requestArchive && lead.ownerId ? (
               <button
                 type="button"
@@ -126,6 +151,51 @@ export function LeadDetail({
             ) : null}
           </div>
         </div>
+
+        {merging && !lead.archived ? (
+          <div className="mt-3 rounded-xl border border-neutral-10 p-3">
+            <p className="text-[11px] text-neutral-60">
+              پروندهٔ تکراری را انتخاب کنید. اطلاعات خالی این پرونده از آن پرونده پر می‌شود و آن پرونده با پیوند به این پرونده آرشیو می‌شود.
+            </p>
+
+            <div className="mt-2 flex flex-col gap-1">
+              {mergeCandidates.map((candidate) => (
+                <label key={candidate.id} className="flex items-center gap-2 rounded-lg border border-neutral-10 px-2 py-1.5 text-[11px]">
+                  <input type="radio" name="merge-target" value={candidate.id} checked={mergeId === candidate.id} onChange={() => setMergeId(candidate.id)} />
+                  <span className="text-neutral-50" dir="ltr">
+                    {candidate.code}
+                  </span>
+                  <span className="font-medium text-neutral-90">{candidate.fullName}</span>
+                  <span className="text-neutral-60" dir="ltr">
+                    {candidate.phone}
+                  </span>
+                  <span className="text-neutral-40">{candidate.reasons.join(" | ")}</span>
+                </label>
+              ))}
+            </div>
+
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" onClick={() => setMerging(false)} className="h-8 rounded-lg border border-neutral-10 px-3 text-[10px] text-neutral-60">
+                انصراف
+              </button>
+              <button
+                type="button"
+                disabled={!mergeId || busy === "merge"}
+                onClick={async () => {
+                  const done = await run("merge", () => mergeLeadAction(lead.id, mergeId), "پرونده‌ها ادغام شدند.");
+                  if (done) {
+                    setMerging(false);
+                    setMergeId("");
+                  }
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-lg bg-primary-50 px-3 text-[10px] font-semibold text-white disabled:opacity-40"
+              >
+                {busy === "merge" ? <Loader2 className="size-3 animate-spin" strokeWidth={2} aria-hidden="true" /> : null}
+                ادغام
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {caps.requestArchive ? (
           <label className="mt-3 flex flex-col gap-1">

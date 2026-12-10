@@ -3,7 +3,7 @@
 // farnoudhosseini */ Server actions of the lead files. Each one reads the current account first; the service then
 // checks the permission again, so a direct call from the browser changes nothing.
 import { revalidatePath } from "next/cache";
-import { addLeadNote, archiveLead, assignLead, requestLeadArchive, restoreLead, saveLead, setLeadStage } from "./leads";
+import { addLeadNote, archiveLead, assignLead, mergeLeads, requestLeadArchive, restoreLead, saveLead, setLeadStage } from "./leads";
 import { getCurrentUser } from "./session";
 import type { LeadStage } from "./lead-stages";
 import type { LeadInput } from "./types";
@@ -58,6 +58,15 @@ export async function requestLeadArchiveAction(leadId: string, reason: string) {
   const actor = await getCurrentUser();
   const result = requestLeadArchive(leadId, reason, actor);
   refresh(leadId);
+
+  return result;
+}
+
+export async function mergeLeadAction(primaryId: string, duplicateId: string) {
+  const actor = await getCurrentUser();
+  const result = mergeLeads(primaryId, duplicateId, actor);
+  refresh(primaryId);
+  refresh(duplicateId);
 
   return result;
 }

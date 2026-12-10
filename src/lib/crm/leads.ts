@@ -6,7 +6,7 @@ import { recordAudit } from "./audit";
 import { can } from "./permissions";
 import { isLeadStage, leadStages, protectedStage, type LeadStage } from "./lead-stages";
 import { normalizePhone, normalizeText, storedPhone } from "@/lib/maz/normalize";
-import type { ActionResult, CrmUser, Lead, LeadFilter, LeadInput, LeadNote, LeadSummary } from "./types";
+import type { ActionResult, CrmUser, Lead, LeadFilter, LeadInput, LeadNote, LeadSummary, MergeCandidate } from "./types";
 
 type LeadSql = {
   id: string;
@@ -27,6 +27,7 @@ type LeadSql = {
   guardian_phone: string;
   note: string;
   archived: number;
+  merged_into: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -34,7 +35,7 @@ type LeadSql = {
 const SELECT_LEAD = `
   SELECT l.id, l.code, l.full_name, l.phone, l.phone_norm, l.grade, l.city, l.source, l.intent, l.stage,
          l.branch_id, b.name AS branch_name, l.owner_id, u.name AS owner_name, l.guardian_name, l.guardian_phone,
-         l.note, l.archived, l.created_at, l.updated_at
+         l.note, l.archived, l.merged_into, l.created_at, l.updated_at
     FROM leads l
     LEFT JOIN branches b ON b.id = l.branch_id
     LEFT JOIN users u ON u.id = l.owner_id
@@ -59,6 +60,7 @@ function mapLead(row: LeadSql): Lead {
     guardianPhone: row.guardian_phone,
     note: row.note,
     archived: row.archived === 1,
+    mergedInto: row.merged_into,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -220,6 +222,7 @@ export function saveLead(input: LeadInput, actor: CrmUser): ActionResult<{ id: s
   if (input.id) {
     const before = getLead(actor, input.id);
     if (!before) return { ok: false, error: "این سرنخ پیدا نشد." };
+    if (before.mergedInto) return { ok: false, error: "این پرونده در پروندهٔ دیگری ادغام شده است." };
     if (!can(actor.role, "lead.edit.base")) return { ok: false, error: "ویرایش اطلاعات پایهٔ سرنخ را ندارید." };
 
     const duplicate = db
@@ -486,6 +489,121 @@ export function addLeadNote(leadId: string, body: string, actor: CrmUser): Actio
     return { ok: true, data: undefined };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "ثبت یادداشت انجام نشد." };
+  }
+}
+
+// farnoudhosseini */ A repeating lead: same mobile, same full name, or same guardian mobile. The manager sees
+// these before he merges, and the reasons are spelled out, not guessed.
+export function mergeCandidates(actor: CrmUser, leadId: string): MergeCandidate[] {
+  if (!can(actor.role, "lead.merge")) return [];
+
+  const lead = getLead(actor, leadId);
+  if (!lead) return [];
+
+  const phoneNorm = normalizePhone(lead.phone);
+  const nameKey = normalizeText(lead.fullName);
+  const guardianNorm = normalizePhone(lead.guardianPhone);
+
+  return listLeads(actor)
+    .filter((other) => other.id !== lead.id && !other.mergedInto)
+    .map((other) => {
+      const reasons: string[] = [];
+
+      if (phoneNorm && normalizePhone(other.phone) === phoneNorm) reasons.push("شمارهٔ همراه یکسان");
+      if (nameKey && normalizeText(other.fullName) === nameKey) reasons.push("نام یکسان");
+      if (guardianNorm && normalizePhone(other.guardianPhone) === guardianNorm) reasons.push("همراه ولی یکسان");
+
+      return { id: other.id, code: other.code, fullName: other.fullName, phone: other.phone, ownerName: other.ownerName, reasons };
+    })
+    .filter((candidate) => candidate.reasons.length > 0);
+}
+
+function keep(first: string, second: string): string {
+  return first.trim() || second.trim();
+}
+
+// farnoudhosseini */ Merge two files: the main one keeps its code and takes every empty field, note and owner of
+// the other; the other stays archived with a link to the main one. Nothing is deleted, so history stays whole.
+export function mergeLeads(primaryId: string, duplicateId: string, actor: CrmUser): ActionResult<{ code: string }> {
+  if (!can(actor.role, "lead.merge")) return { ok: false, error: "ادغام پرونده را ندارید." };
+  if (primaryId === duplicateId) return { ok: false, error: "پروندهٔ اصلی و تکراری نمی‌توانند یکی باشند." };
+
+  const primary = getLead(actor, primaryId);
+  if (!primary) return { ok: false, error: "پروندهٔ اصلی پیدا نشد." };
+  if (primary.archived) return { ok: false, error: "پروندهٔ اصلی آرشیو شده است." };
+
+  const duplicate = getLead(actor, duplicateId);
+  if (!duplicate) return { ok: false, error: "پروندهٔ تکراری پیدا نشد." };
+  if (duplicate.archived) return { ok: false, error: "پروندهٔ تکراری آرشیو شده است." };
+  if (duplicate.mergedInto) return { ok: false, error: "این پرونده قبلاً ادغام شده است." };
+
+  const stage =
+    primary.stage === "new" && duplicate.stage !== "new" && duplicate.stage !== protectedStage ? duplicate.stage : primary.stage;
+
+  const merged = {
+    grade: keep(primary.grade, duplicate.grade),
+    city: keep(primary.city, duplicate.city),
+    source: keep(primary.source, duplicate.source),
+    intent: keep(primary.intent, duplicate.intent),
+    guardianName: keep(primary.guardianName, duplicate.guardianName),
+    guardianPhone: keep(primary.guardianPhone, duplicate.guardianPhone),
+    note: [primary.note.trim(), duplicate.note.trim()].filter(Boolean).join(" | "),
+    ownerId: primary.ownerId ?? duplicate.ownerId,
+    stage,
+  };
+
+  try {
+    withTransaction((tx) => {
+      const timestamp = new Date().toISOString();
+
+      tx.prepare(
+        `UPDATE leads SET grade = ?, city = ?, source = ?, intent = ?, guardian_name = ?, guardian_phone = ?, note = ?,
+                owner_id = ?, stage = ?, updated_at = ? WHERE id = ?`,
+      ).run(
+        merged.grade,
+        merged.city,
+        merged.source,
+        merged.intent,
+        merged.guardianName,
+        merged.guardianPhone,
+        merged.note,
+        merged.ownerId,
+        merged.stage,
+        timestamp,
+        primaryId,
+      );
+
+      tx.prepare("UPDATE lead_notes SET lead_id = ? WHERE lead_id = ?").run(primaryId, duplicateId);
+
+      tx.prepare("UPDATE leads SET archived = 1, merged_into = ?, merged_at = ?, updated_at = ? WHERE id = ?").run(
+        primaryId,
+        timestamp,
+        timestamp,
+        duplicateId,
+      );
+
+      recordAudit(tx, {
+        entity: "lead",
+        entityId: primaryId,
+        action: "merge",
+        actorId: actor.id,
+        before: leadSnapshot(primary),
+        after: { ...merged, mergedFrom: duplicate.code },
+      });
+
+      recordAudit(tx, {
+        entity: "lead",
+        entityId: duplicateId,
+        action: "merged",
+        actorId: actor.id,
+        before: { archived: false },
+        after: { archived: true, mergedInto: primary.code },
+      });
+    });
+
+    return { ok: true, data: { code: primary.code } };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "ادغام انجام نشد." };
   }
 }
 

@@ -7,7 +7,7 @@ import { LeadDetail } from "@/components/crm/lead-detail";
 import { NoAccess } from "@/components/crm/no-access";
 import { listAudit } from "@/lib/crm/audit";
 import { listBranches } from "@/lib/crm/directory";
-import { getLead, leadOwners, listLeadNotes } from "@/lib/crm/leads";
+import { getLead, leadOwners, listLeadNotes, mergeCandidates } from "@/lib/crm/leads";
 import { can } from "@/lib/crm/permissions";
 import { getCurrentUser } from "@/lib/crm/session";
 
@@ -59,7 +59,9 @@ export default async function CrmLeadPage({ params }: LeadPageProps) {
           requestArchive: can(user.role, "lead.request_archive") && lead.ownerId === user.id,
           addNote: can(user.role, "lead.edit.notes"),
           changeStage: lead.ownerId === user.id || can(user.role, "lead.edit.base"),
+          merge: can(user.role, "lead.merge") && !lead.archived,
         }}
+        mergeCandidates={mergeCandidates(user, lead.id)}
       />
     </div>
   );

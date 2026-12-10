@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Building2, ContactRound, History, LayoutDashboard, Settings2, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Building2, ContactRound, FileUp, History, LayoutDashboard, Settings2, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { roleLabels } from "@/lib/crm/permissions";
 import { switchUserAction } from "@/lib/crm/actions";
@@ -12,6 +12,8 @@ import type { CrmUser } from "@/lib/crm/types";
 const tabs = [
   { href: "/panel/crm", label: "داشبورد", icon: LayoutDashboard, exact: true },
   { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound },
+  { href: "/panel/crm/import", label: "ورود اکسل", icon: FileUp },
+  { href: "/panel/crm/failures", label: "موارد ناموفق", icon: AlertTriangle },
   { href: "/panel/crm/branches", label: "شعب", icon: Building2 },
   { href: "/panel/crm/users", label: "کاربران و نقش‌ها", icon: Users },
   { href: "/panel/crm/history", label: "تاریخچهٔ عملیات", icon: History },
