@@ -1,0 +1,178 @@
+// farnoudhosseini */ Data layer of the CRM. One SQLite file on this computer, with a versioned schema and
+// transactions for every multi-step write. No screen talks to SQL directly.
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+const DB_PATH = process.env.CRM_DB_PATH ?? join(process.cwd(), "data", "crm.sqlite");
+
+let connection: DatabaseSync | null = null;
+
+const MIGRATIONS: { version: number; sql: string }[] = [
+  {
+    version: 1,
+    sql: `
+      CREATE TABLE IF NOT EXISTS branches (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        name TEXT NOT NULL,
+        manager_id TEXT,
+        phone TEXT NOT NULL DEFAULT '',
+        address TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        phone TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL,
+        branch_id TEXT REFERENCES branches(id) ON DELETE SET NULL,
+        active INTEGER NOT NULL DEFAULT 1,
+        external_id TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS settings_history (
+        id TEXT PRIMARY KEY,
+        key TEXT NOT NULL,
+        before_value TEXT,
+        after_value TEXT NOT NULL,
+        actor_id TEXT,
+        at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS audit_log (
+        id TEXT PRIMARY KEY,
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        actor_id TEXT,
+        before_json TEXT,
+        after_json TEXT,
+        reason TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS notifications (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        entity TEXT NOT NULL DEFAULT '',
+        entity_id TEXT NOT NULL DEFAULT '',
+        read_at TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_branches_active ON branches(active);
+      CREATE INDEX IF NOT EXISTS idx_users_branch ON users(branch_id);
+      CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+      CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity, entity_id, at);
+      CREATE INDEX IF NOT EXISTS idx_audit_at ON audit_log(at);
+      CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read_at);
+    `,
+  },
+];
+
+// farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
+// with a working structure instead of empty tables.
+function seed(db: DatabaseSync) {
+  const timestamp = new Date().toISOString();
+  const branches = db.prepare("SELECT COUNT(*) AS count FROM branches").get() as { count: number };
+
+  if (Number(branches.count) === 0) {
+    db.prepare(
+      "INSERT INTO branches (id, code, name, manager_id, phone, address, active, created_at, updated_at) VALUES (?, ?, ?, NULL, '', '', 1, ?, ?)",
+    ).run("branch-main", "B-001", "شعبه مرکزی", timestamp, timestamp);
+  }
+
+  const users = db.prepare("SELECT COUNT(*) AS count FROM users").get() as { count: number };
+  if (Number(users.count) === 0) {
+    db.prepare(
+      "INSERT INTO users (id, name, phone, role, branch_id, active, external_id, created_at, updated_at) VALUES (?, ?, '', 'admin', ?, 1, NULL, ?, ?)",
+    ).run("user-admin", "مدیر کل", "branch-main", timestamp, timestamp);
+  }
+
+  const defaults: Record<string, string> = {
+    assignment_window_days: "60",
+    default_commission_rate: "6",
+    manager_commission_basis: "sales",
+    manager_commission_rate: "2",
+    commission_note: "نرخ هر کارشناس و مدیر را مدیر کل تعیین می‌کند.",
+  };
+
+  const insert = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
+  for (const [key, value] of Object.entries(defaults)) insert.run(key, value);
+}
+
+function migrate(db: DatabaseSync) {
+  const row = db.prepare("PRAGMA user_version").get() as { user_version: number } | undefined;
+  const current = Number(row?.user_version ?? 0);
+
+  for (const migration of MIGRATIONS) {
+    if (migration.version <= current) continue;
+    db.exec("BEGIN");
+    try {
+      db.exec(migration.sql);
+      db.exec(`PRAGMA user_version = ${migration.version}`);
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  seed(db);
+}
+
+export function getDb(): DatabaseSync {
+  if (connection) return connection;
+
+  mkdirSync(dirname(DB_PATH), { recursive: true });
+
+  const db = new DatabaseSync(DB_PATH);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA busy_timeout = 4000");
+  migrate(db);
+
+  connection = db;
+  return db;
+}
+
+export function withTransaction<T>(run: (db: DatabaseSync) => T): T {
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE");
+
+  try {
+    const result = run(db);
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+export function newId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function resetDb() {
+  if (!connection) return;
+
+  connection.close();
+  connection = null;
+}
+
+export const crmDatabasePath = DB_PATH;
