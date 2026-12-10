@@ -152,6 +152,55 @@ export type AssignmentOutcome = {
   perAgent: { name: string; count: number }[];
 };
 
+// farnoudhosseini */ One file of the registration section, as it reaches the CRM. Only the first sync decides the
+// match; a later sync refreshes the names and the phones.
+export type RegistrationSyncItem = {
+  id: string;
+  studentNumber: string;
+  firstName: string;
+  lastName: string;
+  fatherName: string;
+  studentPhone: string;
+  fatherPhone: string;
+  motherPhone: string;
+  referrer: string;
+  productId: string;
+  registered: boolean;
+  createdAt: string;
+};
+
+export type RegistrationStatus = "pending" | "matched" | "ambiguous" | "manual" | "canceled";
+
+export type RegistrationMatchKind = "phone" | "name" | "details" | "none";
+
+export type RegistrationCandidate = { id: string; code: string; fullName: string; phone: string };
+
+export type CrmRegistration = {
+  id: string;
+  studentNumber: string;
+  fullName: string;
+  phone: string;
+  guardianPhone: string;
+  referrer: string;
+  createdAt: string;
+  status: RegistrationStatus;
+  matchKind: RegistrationMatchKind;
+  leadId: string | null;
+  leadCode: string;
+  leadName: string;
+  previousStage: string | null;
+  candidates: RegistrationCandidate[];
+  note: string;
+};
+
+export type RegistrationSyncOutcome = {
+  total: number;
+  matched: number;
+  ambiguous: number;
+  pending: number;
+  updated: number;
+};
+
 export type NotificationItem = {
   id: string;
   kind: string;

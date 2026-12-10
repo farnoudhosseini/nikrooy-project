@@ -202,6 +202,33 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_branch_history_lead ON lead_branch_history(lead_id, at);
     `,
   },
+  {
+    version: 5,
+    sql: `
+      CREATE TABLE IF NOT EXISTS registrations (
+        id TEXT PRIMARY KEY,
+        student_number TEXT NOT NULL DEFAULT '',
+        full_name TEXT NOT NULL,
+        phone TEXT NOT NULL DEFAULT '',
+        guardian_phone TEXT NOT NULL DEFAULT '',
+        referrer TEXT NOT NULL DEFAULT '',
+        product_id TEXT NOT NULL DEFAULT '',
+        registered INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        synced_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        match_kind TEXT NOT NULL DEFAULT 'none',
+        lead_id TEXT,
+        candidates_json TEXT NOT NULL DEFAULT '[]',
+        previous_stage TEXT,
+        note TEXT NOT NULL DEFAULT '',
+        actor_id TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_registrations_status ON registrations(status, synced_at);
+      CREATE INDEX IF NOT EXISTS idx_registrations_lead ON registrations(lead_id);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

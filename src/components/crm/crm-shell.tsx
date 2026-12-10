@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, Building2, Clock, ContactRound, FileUp, History, LayoutDashboard, Settings2, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Building2, Clock, ContactRound, FileUp, History, LayoutDashboard, Settings2, ShieldCheck, UserRound, Users } from "lucide-react";
 import { NotificationsMenu } from "@/components/crm/notifications-menu";
 import { cn } from "@/lib/cn";
 import { roleLabels } from "@/lib/crm/permissions";
@@ -14,6 +14,7 @@ const tabs = [
   { href: "/panel/crm", label: "داشبورد", icon: LayoutDashboard, exact: true },
   { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound },
   { href: "/panel/crm/followups", label: "پیگیری‌ها", icon: Clock },
+  { href: "/panel/crm/registrations", label: "ثبت‌نام‌ها", icon: ShieldCheck },
   { href: "/panel/crm/import", label: "ورود اکسل", icon: FileUp },
   { href: "/panel/crm/failures", label: "موارد ناموفق", icon: AlertTriangle },
   { href: "/panel/crm/branches", label: "شعب", icon: Building2 },

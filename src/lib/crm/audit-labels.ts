@@ -6,6 +6,7 @@ export const entityLabels: Record<string, string> = {
   settings: "تنظیمات",
   lead: "سرنخ",
   import_batch: "فایل ورودی",
+  registration: "ثبت‌نام",
 };
 
 export const actionLabels: Record<string, string> = {
@@ -26,4 +27,9 @@ export const actionLabels: Record<string, string> = {
   followup: "پیگیری",
   followup_done: "بستن پیگیری",
   transfer_branch: "انتقال بین شعب",
+  registration_sync: "همگام‌سازی ثبت‌نام",
+  registration_match: "تطبیق ثبت‌نام",
+  registration_unmatch: "برداشتن تطبیق ثبت‌نام",
+  registration_resolve: "انتساب دستی ثبت‌نام",
+  registration_cancel: "لغو ثبت‌نام",
 };
