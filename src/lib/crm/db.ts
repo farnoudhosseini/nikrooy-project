@@ -159,6 +159,49 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_import_failures_batch ON import_failures(batch_id, at);
     `,
   },
+  {
+    version: 4,
+    sql: `
+      CREATE TABLE IF NOT EXISTS lead_contacts (
+        id TEXT PRIMARY KEY,
+        lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+        channel TEXT NOT NULL,
+        result TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        actor_id TEXT,
+        at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS followups (
+        id TEXT PRIMARY KEY,
+        lead_id TEXT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+        owner_id TEXT,
+        due_at TEXT,
+        priority TEXT NOT NULL DEFAULT 'normal',
+        status TEXT NOT NULL DEFAULT 'open',
+        note TEXT NOT NULL DEFAULT '',
+        result TEXT NOT NULL DEFAULT '',
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        closed_at TEXT
+      );
+
+      CREATE TABLE IF NOT EXISTS lead_branch_history (
+        id TEXT PRIMARY KEY,
+        lead_id TEXT NOT NULL,
+        from_branch_id TEXT,
+        to_branch_id TEXT NOT NULL,
+        actor_id TEXT,
+        reason TEXT NOT NULL DEFAULT '',
+        at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_lead_contacts_lead ON lead_contacts(lead_id, at);
+      CREATE INDEX IF NOT EXISTS idx_followups_owner ON followups(owner_id, status, priority);
+      CREATE INDEX IF NOT EXISTS idx_followups_lead ON followups(lead_id, status);
+      CREATE INDEX IF NOT EXISTS idx_branch_history_lead ON lead_branch_history(lead_id, at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

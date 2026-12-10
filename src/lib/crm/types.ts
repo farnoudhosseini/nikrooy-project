@@ -120,6 +120,48 @@ export type ImportFailure = {
   at: string;
 };
 
+export type ContactChannel = "call" | "whatsapp" | "sms" | "visit";
+
+export type LeadContact = {
+  id: string;
+  channel: ContactChannel;
+  result: string;
+  note: string;
+  actorName: string;
+  at: string;
+};
+
+export type FollowupPriority = "low" | "normal" | "high";
+
+export type Followup = {
+  id: string;
+  leadId: string;
+  leadCode: string;
+  leadName: string;
+  ownerName: string;
+  priority: FollowupPriority;
+  dueAt: string | null;
+  note: string;
+  result: string;
+  createdAt: string;
+};
+
+export type AssignmentOutcome = {
+  assigned: number;
+  skipped: number;
+  perAgent: { name: string; count: number }[];
+};
+
+export type NotificationItem = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  entityId: string;
+  read: boolean;
+  at: string;
+};
+
 export type ImportBatch = {
   id: string;
   fileName: string;

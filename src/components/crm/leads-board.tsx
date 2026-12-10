@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ContactRound, Pencil, Plus, Search } from "lucide-react";
+import { Building2, ContactRound, Loader2, Pencil, Plus, Search, UserRoundCheck, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
@@ -11,6 +11,7 @@ import { formatJalaliDate } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
 import { leadStageLabels, leadStages, leadStageTones, type LeadStage } from "@/lib/crm/lead-stages";
 import { LeadDialog } from "@/components/crm/lead-dialog";
+import { assignLeadsEvenlyAction, assignLeadsToAgentAction, transferLeadBranchAction } from "@/lib/crm/sales-ops-actions";
 import type { Lead } from "@/lib/crm/types";
 
 type Filters = { search: string; stage: LeadStage | "all"; ownerId: string; archived: boolean };
@@ -24,6 +25,8 @@ export function LeadsBoard({
   filters,
   canCreate,
   canEditBase,
+  canAssign,
+  canTransfer,
 }: {
   rows: Lead[];
   owners: { id: string; name: string }[];
@@ -31,12 +34,42 @@ export function LeadsBoard({
   filters: Filters;
   canCreate: boolean;
   canEditBase: boolean;
+  canAssign: boolean;
+  canTransfer: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(filters.search);
   const [editing, setEditing] = useState<Lead | "new" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  // farnoudhosseini */ Group work: pick rows, then assign them evenly, give them to one agent, or move them to
+  // another branch. Every call goes through the server rules again.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkOwner, setBulkOwner] = useState("");
+  const [bulkBranch, setBulkBranch] = useState("");
+  const [bulkReason, setBulkReason] = useState("");
+  const [busy, setBusy] = useState("");
+
+  const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  const allSelected = rows.length > 0 && selected.length === rows.length;
+
+  const runBulk = async (key: string, action: () => Promise<{ ok: boolean; error?: string }>, message: string) => {
+    setBusy(key);
+    setError("");
+    setNotice("");
+    const outcome = await action();
+    setBusy("");
+
+    if (!outcome.ok) {
+      setError(outcome.error ?? "انجام نشد.");
+      return;
+    }
+
+    setNotice(message);
+    setSelected([]);
+    router.refresh();
+  };
 
   const apply = (next: Partial<Filters>) => {
     const merged = { ...filters, ...next };
@@ -129,6 +162,108 @@ export function LeadsBoard({
       {error ? <p className="text-[11px] font-medium text-error">{error}</p> : null}
       {notice ? <p className="text-[11px] font-medium text-success">{notice}</p> : null}
 
+      {selected.length > 0 ? (
+        <Card className="flex flex-col gap-3 p-4">
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold text-neutral-90">{toPersianDigits(String(selected.length))} سرنخ انتخاب شده</p>
+            <button type="button" onClick={() => setSelected([])} className="inline-flex items-center gap-1 text-[10px] text-neutral-50">
+              <X className="size-3" strokeWidth={2} aria-hidden="true" />
+              لغو انتخاب
+            </button>
+          </div>
+
+          {canAssign ? (
+            <div className="flex flex-wrap items-end gap-2 border-t border-neutral-10 pt-2">
+              <button
+                type="button"
+                disabled={busy === "even"}
+                onClick={() =>
+                  void runBulk(
+                    "even",
+                    async () => {
+                      const result = await assignLeadsEvenlyAction(selected);
+                      return result;
+                    },
+                    "سرنخ‌ها بین کارشناسان شعبه تقسیم شد.",
+                  )
+                }
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-50 px-3 text-[11px] font-semibold text-white disabled:opacity-50"
+              >
+                {busy === "even" ? <Loader2 className="size-3.5 animate-spin" strokeWidth={2} aria-hidden="true" /> : <UserRoundCheck className="size-3.5" strokeWidth={2} aria-hidden="true" />}
+                تقسیم یکنواخت بین کارشناسان
+              </button>
+
+              <span className="flex items-end gap-1">
+                <select value={bulkOwner} onChange={(event) => setBulkOwner(event.target.value)} className={cn(controlClass, "h-9 w-40 text-[11px]")}>
+                  <option value="">یک کارشناس…</option>
+                  {owners.map((owner) => (
+                    <option key={owner.id} value={owner.id}>
+                      {owner.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!bulkOwner || busy === "one"}
+                  onClick={() =>
+                    void runBulk("one", () => assignLeadsToAgentAction(selected, bulkOwner), "سرنخ‌های انتخاب‌شده ارجاع شدند.")
+                  }
+                  className="h-9 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50 disabled:opacity-40"
+                >
+                  ارجاع به این کارشناس
+                </button>
+              </span>
+            </div>
+          ) : null}
+
+          {canTransfer ? (
+            <div className="flex flex-wrap items-end gap-2 border-t border-neutral-10 pt-2">
+              <Building2 className="size-4 text-neutral-40" strokeWidth={1.9} aria-hidden="true" />
+              <select value={bulkBranch} onChange={(event) => setBulkBranch(event.target.value)} className={cn(controlClass, "h-9 w-40 text-[11px]")}>
+                <option value="">شعبهٔ مقصد…</option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={bulkReason}
+                onChange={(event) => setBulkReason(event.target.value)}
+                placeholder="دلیل انتقال (اختیاری)"
+                className={cn(controlClass, "h-9 w-48 text-[11px]")}
+              />
+              <button
+                type="button"
+                disabled={!bulkBranch || busy === "transfer"}
+                onClick={() =>
+                  void runBulk(
+                    "transfer",
+                    async () => {
+                      let moved = 0;
+                      let firstError = "";
+
+                      for (const leadId of selected) {
+                        const result = await transferLeadBranchAction(leadId, bulkBranch, bulkReason);
+                        if (result.ok) moved += 1;
+                        else firstError = firstError || result.error;
+                      }
+
+                      if (moved === 0) return { ok: false, error: firstError || "هیچ سرنخی منتقل نشد." };
+                      return { ok: true };
+                    },
+                    "سرنخ‌های انتخاب‌شده به شعبهٔ مقصد منتقل شدند.",
+                  )
+                }
+                className="h-9 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50 disabled:opacity-40"
+              >
+                انتقال به این شعبه
+              </button>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
       <Card className="p-0">
         {rows.length === 0 ? (
           <div className="flex min-h-40 flex-col items-center justify-center gap-2 p-6 text-center">
@@ -140,6 +275,14 @@ export function LeadsBoard({
             <table className="w-full min-w-[820px] text-right text-[11px]">
               <thead className="bg-neutral-4 text-neutral-60">
                 <tr>
+                  <th className="px-3 py-2 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={() => setSelected(allSelected ? [] : rows.map((row) => row.id))}
+                      aria-label="انتخاب همه"
+                    />
+                  </th>
                   <th className="px-3 py-2 font-medium">کد</th>
                   <th className="px-3 py-2 font-medium">نام</th>
                   <th className="px-3 py-2 font-medium">همراه</th>
@@ -154,6 +297,14 @@ export function LeadsBoard({
               <tbody>
                 {rows.map((lead) => (
                   <tr key={lead.id} className="border-t border-neutral-10">
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(lead.id)}
+                        onChange={() => toggle(lead.id)}
+                        aria-label={`انتخاب ${lead.code}`}
+                      />
+                    </td>
                     <td className="px-3 py-2 text-neutral-50" dir="ltr">
                       {lead.code}
                     </td>

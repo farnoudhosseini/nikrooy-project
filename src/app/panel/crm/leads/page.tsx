@@ -44,6 +44,8 @@ export default async function CrmLeadsPage({ searchParams }: { searchParams: Lea
         filters={{ search: params.q ?? "", stage, ownerId: params.owner ?? "", archived }}
         canCreate={can(user.role, "lead.create")}
         canEditBase={can(user.role, "lead.edit.base")}
+        canAssign={can(user.role, "lead.assign")}
+        canTransfer={can(user.role, "lead.transfer_branch")}
       />
     </div>
   );

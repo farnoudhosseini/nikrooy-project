@@ -20,7 +20,8 @@ import {
   setLeadStageAction,
 } from "@/lib/crm/leads-actions";
 import { LeadDialog } from "@/components/crm/lead-dialog";
-import type { AuditEntry, Lead, LeadNote, MergeCandidate } from "@/lib/crm/types";
+import { LeadOperations } from "@/components/crm/lead-operations";
+import type { AuditEntry, Followup, Lead, LeadContact, LeadNote, MergeCandidate } from "@/lib/crm/types";
 
 type Caps = {
   editBase: boolean;
@@ -30,6 +31,8 @@ type Caps = {
   addNote: boolean;
   changeStage: boolean;
   merge: boolean;
+  contact: boolean;
+  followup: boolean;
 };
 
 // farnoudhosseini */ The lead file: who owns it, which stage it is in, every note and every change. Buttons
@@ -42,6 +45,8 @@ export function LeadDetail({
   branches,
   caps,
   mergeCandidates,
+  contacts,
+  followups,
 }: {
   lead: Lead;
   owners: { id: string; name: string }[];
@@ -50,6 +55,8 @@ export function LeadDetail({
   branches: { id: string; name: string }[];
   caps: Caps;
   mergeCandidates: MergeCandidate[];
+  contacts: LeadContact[];
+  followups: Followup[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
@@ -248,6 +255,8 @@ export function LeadDetail({
 
         {lead.note ? <p className="mt-3 rounded-xl bg-neutral-4 px-3 py-2 text-[11px] text-neutral-70">{lead.note}</p> : null}
       </Card>
+
+      <LeadOperations leadId={lead.id} contacts={contacts} followups={followups} canContact={caps.contact} canFollowup={caps.followup} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">

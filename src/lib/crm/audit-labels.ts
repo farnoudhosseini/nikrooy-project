@@ -22,4 +22,8 @@ export const actionLabels: Record<string, string> = {
   merge: "ادغام پرونده",
   merged: "ادغام‌شده در پروندهٔ دیگر",
   import: "ورود از اکسل",
+  contact: "ثبت تماس",
+  followup: "پیگیری",
+  followup_done: "بستن پیگیری",
+  transfer_branch: "انتقال بین شعب",
 };

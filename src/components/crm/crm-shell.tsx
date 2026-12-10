@@ -3,15 +3,17 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { AlertTriangle, Building2, ContactRound, FileUp, History, LayoutDashboard, Settings2, UserRound, Users } from "lucide-react";
+import { AlertTriangle, Building2, Clock, ContactRound, FileUp, History, LayoutDashboard, Settings2, UserRound, Users } from "lucide-react";
+import { NotificationsMenu } from "@/components/crm/notifications-menu";
 import { cn } from "@/lib/cn";
 import { roleLabels } from "@/lib/crm/permissions";
 import { switchUserAction } from "@/lib/crm/actions";
-import type { CrmUser } from "@/lib/crm/types";
+import type { CrmUser, NotificationItem } from "@/lib/crm/types";
 
 const tabs = [
   { href: "/panel/crm", label: "داشبورد", icon: LayoutDashboard, exact: true },
   { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound },
+  { href: "/panel/crm/followups", label: "پیگیری‌ها", icon: Clock },
   { href: "/panel/crm/import", label: "ورود اکسل", icon: FileUp },
   { href: "/panel/crm/failures", label: "موارد ناموفق", icon: AlertTriangle },
   { href: "/panel/crm/branches", label: "شعب", icon: Building2 },
@@ -22,7 +24,17 @@ const tabs = [
 
 // farnoudhosseini */ Chrome of the CRM: section tabs and the account card. Until the user system is connected,
 // the card also switches the active account for testing.
-export function CrmShell({ user, users }: { user: CrmUser; users: CrmUser[] }) {
+export function CrmShell({
+  user,
+  users,
+  notifications,
+  unread,
+}: {
+  user: CrmUser;
+  users: CrmUser[];
+  notifications: NotificationItem[];
+  unread: number;
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -60,7 +72,11 @@ export function CrmShell({ user, users }: { user: CrmUser; users: CrmUser[] }) {
           })}
         </nav>
 
-        <div className="ms-auto flex items-center gap-2 rounded-xl border border-neutral-10 bg-white px-3 py-1.5">
+        <div className="ms-auto flex items-center gap-2">
+          <NotificationsMenu items={notifications} unread={unread} />
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl border border-neutral-10 bg-white px-3 py-1.5">
           <UserRound className="size-4 text-neutral-40" strokeWidth={1.8} aria-hidden="true" />
           <div className="text-[10px] leading-4">
             <p className="font-semibold text-neutral-90">{user.name}</p>
