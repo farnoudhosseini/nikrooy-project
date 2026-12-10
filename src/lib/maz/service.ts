@@ -523,6 +523,11 @@ export function getOrder(id: string): OrderRow | null {
   return loadOrders(true).find((order) => order.id === id) ?? null;
 }
 
+// farnoudhosseini */ Customer screens read their orders through this, so the order rules stay in one file.
+export function ordersOfCustomer(customerId: string): OrderRow[] {
+  return loadOrders(false).filter((order) => order.customerId === customerId);
+}
+
 function resolveCustomerId(tx: ReturnType<typeof getDb>, input: OrderInput, timestamp: string): string | null {
   const name = input.customerName.trim();
   const nameNorm = normalizeText(name);
