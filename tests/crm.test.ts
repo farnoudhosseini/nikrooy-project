@@ -15,6 +15,9 @@ type MessagesModule = typeof import("../src/lib/crm/messages");
 type AssistantModule = typeof import("../src/lib/crm/assistant");
 type ReportsModule = typeof import("../src/lib/crm/reports");
 type CommissionModule = typeof import("../src/lib/crm/commission");
+type PeriodsModule = typeof import("../src/lib/crm/periods");
+type LeadsModule = typeof import("../src/lib/crm/leads");
+type FinanceModule = typeof import("../src/lib/crm/finance");
 type DbModule = typeof import("../src/lib/crm/db");
 
 let auth: AuthModule;
@@ -23,6 +26,9 @@ let messages: MessagesModule;
 let assistant: AssistantModule;
 let reports: ReportsModule;
 let commission: CommissionModule;
+let periods: PeriodsModule;
+let leads: LeadsModule;
+let finance: FinanceModule;
 let db: DbModule;
 
 const SEED_PASSWORD = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
@@ -35,6 +41,9 @@ beforeAll(async () => {
   assistant = await import("../src/lib/crm/assistant");
   reports = await import("../src/lib/crm/reports");
   commission = await import("../src/lib/crm/commission");
+  periods = await import("../src/lib/crm/periods");
+  leads = await import("../src/lib/crm/leads");
+  finance = await import("../src/lib/crm/finance");
 });
 
 afterAll(() => {
@@ -179,6 +188,86 @@ describe("per-agent commission rates", () => {
     expect(row?.rate).toBe(12);
     expect(row?.own).toBe(true);
     expect(row?.effectiveFrom).toBe("2026-12-01");
+  });
+});
+
+describe("monthly commission periods", () => {
+  test("a payment enters its own month, and a closed month keeps its numbers", () => {
+    const agent = staff("period-agent", "sales_agent");
+    expect(commission.saveAgentRate({ userId: agent.id, effectiveFrom: "2026-12-01", rate: 10, note: "" }, admin()).ok).toBe(true);
+
+    const lead = leads.saveLead(
+      {
+        fullName: "سرنخ دورهٔ آزمون",
+        phone: "09120000001",
+        grade: "",
+        city: "",
+        source: "",
+        intent: "",
+        branchId: "branch-main",
+        guardianName: "",
+        guardianPhone: "",
+        note: "",
+      },
+      admin(),
+    );
+    expect(lead.ok).toBe(true);
+    if (!lead.ok) return;
+
+    db.getDb().prepare("UPDATE leads SET stage = 'registered', owner_id = ? WHERE id = ?").run(agent.id, lead.data.id);
+
+    const sale = finance.createSale(
+      { leadId: lead.data.id, totalAmount: 3_000_000, soldAt: "2026-12-15T09:00:00.000Z", note: "" },
+      admin(),
+    );
+    expect(sale.ok).toBe(true);
+    if (!sale.ok) return;
+
+    const first = finance.addPayment(
+      sale.data.id,
+      { amount: 1_000_000, method: "cash", paidAt: "2026-12-16T09:00:00.000Z", receiptNo: "R1", note: "" },
+      admin(),
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+
+    const open = periods.periodSummary(admin(), "2026-12");
+    expect(open?.status).toBe("open");
+    expect(open?.paid).toBe(1_000_000);
+    expect(open?.agentCommission).toBe(100_000);
+
+    expect(periods.closePeriod("2026-12", admin()).ok).toBe(true);
+    expect(periods.periodSummary(admin(), "2026-12")?.status).toBe("closed");
+    expect(periods.closePeriod("2026-12", admin()).ok).toBe(false);
+
+    // A payment dated inside the closed month is written in the next open month.
+    const late = finance.addPayment(
+      sale.data.id,
+      { amount: 500_000, method: "cash", paidAt: "2026-12-20T09:00:00.000Z", receiptNo: "R2", note: "دیر" },
+      admin(),
+    );
+    expect(late.ok).toBe(true);
+
+    const lateRow = db.getDb().prepare("SELECT period, note FROM sale_payments WHERE receipt_no = 'R2'").get() as
+      | { period: string; note: string }
+      | undefined;
+    expect(lateRow?.period).toBe("2027-01");
+    expect(lateRow?.note).toContain("دیرهنگام");
+
+    const frozen = periods.periodSummary(admin(), "2026-12");
+    expect(frozen?.paid).toBe(1_000_000);
+    expect(frozen?.agentCommission).toBe(100_000);
+
+    // A receipt of a closed month is not corrected any more.
+    expect(finance.correctPayment(first.data.id, { amount: 900_000, reason: "اشتباه" }, admin()).ok).toBe(false);
+  });
+
+  test("only the admin closes a month, and an empty month is refused", () => {
+    const agent = staff("period-denied", "sales_agent");
+
+    expect(periods.closePeriod("2026-12", agent).ok).toBe(false);
+    expect(periods.closePeriod("2025-01", admin()).ok).toBe(false);
+    expect(periods.closePeriod("bad-month", admin()).ok).toBe(false);
   });
 });
 

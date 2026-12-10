@@ -223,6 +223,41 @@ export type CommissionRule = {
   createdAt: string;
 };
 
+// farnoudhosseini */ One month of commission. A closed month keeps the numbers it had on the closing day.
+export type CommissionPeriodStatus = "open" | "closed";
+
+export type PeriodLine = {
+  userId: string;
+  name: string;
+  role: CrmRole;
+  branchId: string | null;
+  branchName: string;
+  sales: number;
+  paid: number;
+  commission: number;
+};
+
+export type CommissionPeriod = {
+  month: string;
+  status: CommissionPeriodStatus;
+  closedAt: string | null;
+  paid: number;
+  commission: number;
+};
+
+export type PeriodSummary = {
+  month: string;
+  status: CommissionPeriodStatus;
+  closedAt: string | null;
+  closedBy: string;
+  payments: number;
+  paid: number;
+  agentCommission: number;
+  managerCommission: number;
+  agents: PeriodLine[];
+  managers: PeriodLine[];
+};
+
 // farnoudhosseini */ The rate of one person, valid from a date. Each sale uses the version of its own day.
 export type AgentRateRow = {
   userId: string;

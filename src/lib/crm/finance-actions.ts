@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { addPayment, cancelSale, correctPayment, createSale } from "./finance";
 import { saveAgentRate, saveCommissionRule } from "./commission";
+import { closePeriod } from "./periods";
 import { getCurrentUser } from "./session";
 
 function refresh(saleId?: string) {
@@ -59,6 +60,15 @@ export async function saveCommissionRuleAction(input: {
   const actor = await getCurrentUser();
   const result = saveCommissionRule(input, actor);
   refresh();
+
+  return result;
+}
+
+export async function closePeriodAction(month: string) {
+  const actor = await getCurrentUser();
+  const result = closePeriod(month, actor);
+  refresh();
+  revalidatePath("/panel/crm/history");
 
   return result;
 }

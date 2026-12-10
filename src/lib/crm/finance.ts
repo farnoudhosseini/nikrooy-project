@@ -8,6 +8,7 @@ import { can } from "./permissions";
 import { getLead, listLeads } from "./leads";
 import { protectedStage } from "./lead-stages";
 import { commissionFor } from "./commission";
+import { isClosed, monthOf, openPeriodFor } from "./periods";
 import type {
   ActionResult,
   CommissionPerson,
@@ -279,15 +280,24 @@ export function addPayment(
 
   const method: PaymentMethod = isMethod(input.method) ? input.method : "cash";
 
+  // farnoudhosseini */ The payment goes to the month of its own date; a month already closed sends it to the next
+  // open month, and the note says so, so nobody thinks the closed payroll is wrong.
+  const paidOn = paidAt || new Date().toISOString();
+  const period = openPeriodFor(paidOn);
+  const note =
+    period === monthOf(paidOn)
+      ? input.note.trim()
+      : `${input.note.trim()}${input.note.trim() ? " — " : ""}دیرهنگام؛ دورهٔ ${monthOf(paidOn)} بسته بود`;
+
   try {
     return withTransaction((tx) => {
       const id = newId("pay");
       const timestamp = new Date().toISOString();
 
       tx.prepare(
-        `INSERT INTO sale_payments (id, sale_id, amount, method, paid_at, receipt_no, note, status, replaces_id, actor_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'valid', NULL, ?, ?)`,
-      ).run(id, saleId, amount, method, paidAt || timestamp, input.receiptNo.trim(), input.note.trim(), actor.id, timestamp);
+        `INSERT INTO sale_payments (id, sale_id, amount, method, paid_at, receipt_no, note, status, replaces_id, actor_id, created_at, period)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'valid', NULL, ?, ?, ?)`,
+      ).run(id, saleId, amount, method, paidOn, input.receiptNo.trim(), note, actor.id, timestamp, period);
 
       tx.prepare("UPDATE sales SET updated_at = ? WHERE id = ?").run(timestamp, saleId);
 
@@ -316,13 +326,17 @@ export function correctPayment(
   if (!can(actor.role, "payment.correct")) return { ok: false, error: "اصلاح پرداخت را ندارید." };
 
   const row = getDb()
-    .prepare("SELECT id, sale_id, amount, method, paid_at, receipt_no, status FROM sale_payments WHERE id = ?")
+    .prepare("SELECT id, sale_id, amount, method, paid_at, receipt_no, status, period FROM sale_payments WHERE id = ?")
     .get(paymentId) as
-    | { id: string; sale_id: string; amount: number; method: string; paid_at: string; receipt_no: string; status: string }
+    | { id: string; sale_id: string; amount: number; method: string; paid_at: string; receipt_no: string; status: string; period: string }
     | undefined;
 
   if (!row) return { ok: false, error: "این پرداخت پیدا نشد." };
   if (row.status !== "valid") return { ok: false, error: "این پرداخت قبلاً اصلاح شده است." };
+
+  // farnoudhosseini */ A closed period is a written payroll: its rows stay as they are.
+  if (isClosed(row.period))
+    return { ok: false, error: `دورهٔ ${row.period} بسته شده است؛ پرداخت آن دوره دیگر اصلاح نمی‌شود.` };
 
   const sale = getSale(actor, row.sale_id);
   if (!sale) return { ok: false, error: "این فروش در دسترس شما نیست." };
@@ -347,8 +361,8 @@ export function correctPayment(
 
       if (newPaymentId) {
         tx.prepare(
-          `INSERT INTO sale_payments (id, sale_id, amount, method, paid_at, receipt_no, note, status, replaces_id, actor_id, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'valid', ?, ?, ?)`,
+          `INSERT INTO sale_payments (id, sale_id, amount, method, paid_at, receipt_no, note, status, replaces_id, actor_id, created_at, period)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'valid', ?, ?, ?, ?)`,
         ).run(
           newPaymentId,
           row.sale_id,
@@ -360,6 +374,7 @@ export function correctPayment(
           row.id,
           actor.id,
           timestamp,
+          row.period,
         );
       }
 

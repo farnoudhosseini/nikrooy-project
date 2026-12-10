@@ -377,6 +377,38 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_agent_rates_user ON agent_rates(user_id, effective_from);
     `,
   },
+  {
+    version: 12,
+    sql: `
+      ALTER TABLE sale_payments ADD COLUMN period TEXT NOT NULL DEFAULT '';
+      UPDATE sale_payments SET period = substr(paid_at, 1, 7) WHERE period = '';
+
+      CREATE INDEX IF NOT EXISTS idx_sale_payments_period ON sale_payments(period, status);
+
+      CREATE TABLE IF NOT EXISTS commission_periods (
+        month TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'open',
+        closed_at TEXT,
+        closed_by TEXT,
+        note TEXT NOT NULL DEFAULT ''
+      );
+
+      CREATE TABLE IF NOT EXISTS commission_period_lines (
+        id TEXT PRIMARY KEY,
+        month TEXT NOT NULL REFERENCES commission_periods(month) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL,
+        branch_id TEXT,
+        sales INTEGER NOT NULL DEFAULT 0,
+        paid INTEGER NOT NULL DEFAULT 0,
+        commission INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_period_lines_month ON commission_period_lines(month, user_id);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
