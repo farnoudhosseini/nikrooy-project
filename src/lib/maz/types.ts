@@ -86,6 +86,8 @@ export type OrderFilters = {
   needsReview?: boolean;
   hasBalance?: boolean;
   deleted?: boolean;
+  sort?: "date" | "total" | "balance" | "name";
+  dir?: "asc" | "desc";
   page?: number;
 };
 

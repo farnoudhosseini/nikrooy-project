@@ -481,6 +481,27 @@ export function listOrders(filters: OrderFilters = {}): OrdersResult {
     return true;
   });
 
+  // farnoudhosseini */ The list is sorted here, so every screen sees the same order for the same request.
+  const sortKey = filters.sort ?? "date";
+  const direction = filters.dir === "asc" ? 1 : -1;
+  const value = (order: OrderRow) => {
+    if (sortKey === "total") return order.total;
+    if (sortKey === "balance") return order.balance ?? 0;
+    if (sortKey === "name") return order.customerName;
+    return order.createdAt;
+  };
+
+  rows.sort((first, second) => {
+    const left = value(first);
+    const right = value(second);
+
+    if (typeof left === "string" || typeof right === "string") {
+      return String(left).localeCompare(String(right), "fa") * direction;
+    }
+
+    return (left - right) * direction;
+  });
+
   const live = rows.filter((order) => order.status !== settings.cancelStatus);
   const summary = {
     count: rows.length,
@@ -860,6 +881,49 @@ export function setItemDelivery(orderId: string, itemId: string, nextStatus: str
     });
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "تغییر وضعیت تحویل انجام نشد." };
+  }
+}
+
+// farnoudhosseini */ One click hands every book of an order over. Each book keeps its own delivery event.
+export function deliverAllItems(orderId: string, version: number): ActionResult<{ changed: number }> {
+  const settings = getSettings();
+
+  try {
+    return withTransaction((tx) => {
+      const order = tx.prepare("SELECT id, version FROM orders WHERE id = ? AND deleted_at IS NULL").get(orderId) as
+        | { id: string; version: number }
+        | undefined;
+      if (!order) return { ok: false as const, error: "این سفارش پیدا نشد." };
+      if (Number(order.version) !== Number(version))
+        return {
+          ok: false as const,
+          code: "conflict" as const,
+          error: "این سفارش هم‌زمان توسط شخص دیگری تغییر کرده است. فهرست تازه‌سازی شد؛ دوباره تلاش کنید.",
+        };
+
+      const rows = tx
+        .prepare("SELECT id, delivery_status FROM order_items WHERE order_id = ? AND delivery_status <> ?")
+        .all(orderId, settings.deliveredStatus) as { id: string; delivery_status: string }[];
+
+      if (!rows.length) return { ok: true as const, data: { changed: 0 } };
+
+      const timestamp = now();
+      for (const row of rows) {
+        tx.prepare("UPDATE order_items SET delivery_status = ?, delivered_at = ?, updated_at = ? WHERE id = ?").run(
+          settings.deliveredStatus,
+          timestamp,
+          timestamp,
+          row.id,
+        );
+        addDeliveryEvent(tx, row.id, row.delivery_status, settings.deliveredStatus, timestamp);
+      }
+
+      tx.prepare("UPDATE orders SET updated_at = ?, version = version + 1 WHERE id = ?").run(timestamp, orderId);
+
+      return { ok: true as const, data: { changed: rows.length } };
+    });
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : "تحویل گروهی انجام نشد." };
   }
 }
 

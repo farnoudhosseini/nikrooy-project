@@ -120,6 +120,52 @@ export function CustomersBoard({ initial, duplicates }: { initial: CustomerRow[]
             <p className="text-xs text-neutral-50">مشتری‌ای پیدا نشد. مشتری با ثبت سفارش ساخته می‌شود.</p>
           </div>
         ) : (
+          <div>
+            {/* farnoudhosseini: phone layout, one card per customer. */}
+            <div className="flex flex-col md:hidden">
+              {rows.map((customer) => (
+                <div key={customer.id} className="border-b border-neutral-10 p-3 last:border-b-0">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[12px] font-semibold text-neutral-90">{customer.name || "بدون نام"}</p>
+                      <p className="mt-0.5 text-[10px] text-neutral-40" dir="ltr">
+                        {customer.phone ? toPersianDigits(customer.phone) : "—"}
+                      </p>
+                    </div>
+                    <p className={cn("text-[11px] font-medium", customer.balance > 0 ? "text-error" : "text-success")}>
+                      مانده: {formatToman(customer.balance)}
+                    </p>
+                  </div>
+
+                  <p className="mt-1 text-[10px] text-neutral-50">
+                    {[customer.grade, customer.field, customer.city].filter(Boolean).join(" / ") || "—"} —{" "}
+                    {toPersianDigits(String(customer.orders))} سفارش
+                  </p>
+
+                  <div className="mt-2 flex gap-1">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const data = await customerProfileAction(customer.id);
+                        setProfile(data);
+                      }}
+                      className="rounded-lg border border-neutral-10 px-2 py-1 text-[10px] text-neutral-60"
+                    >
+                      پرونده
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(customer)}
+                      className="rounded-lg border border-neutral-10 px-2 py-1 text-[10px] text-neutral-60"
+                    >
+                      ویرایش
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[880px] text-right text-[11px]">
             <thead className="bg-neutral-4 text-neutral-60">
               <tr>
@@ -177,6 +223,8 @@ export function CustomersBoard({ initial, duplicates }: { initial: CustomerRow[]
               ))}
             </tbody>
           </table>
+            </div>
+          </div>
         )}
       </Card>
 

@@ -293,3 +293,22 @@
     transition: none !important;
   }
 }
+
+/* farnoudhosseini */ Printed receipt: only the receipt layer goes to the sheet.
+@media print {
+  body > *:not(.receipt-layer) {
+    display: none !important;
+  }
+
+  .receipt-layer {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  @page {
+    margin: 12mm;
+  }
+}

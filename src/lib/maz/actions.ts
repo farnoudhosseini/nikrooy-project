@@ -7,6 +7,7 @@ import {
   bookMoves,
   dashboard,
   deleteOrder,
+  deliverAllItems,
   getOrder,
   getSettings,
   listBooks,
@@ -63,6 +64,10 @@ export async function saveOrderAction(input: OrderInput, orderId?: string, versi
 
 export async function setItemDeliveryAction(orderId: string, itemId: string, status: string) {
   return setItemDelivery(orderId, itemId, status);
+}
+
+export async function deliverAllItemsAction(orderId: string, version: number) {
+  return deliverAllItems(orderId, version);
 }
 
 export async function setPreorderAction(orderId: string, value: boolean, version: number) {
