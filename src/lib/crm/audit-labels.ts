@@ -7,6 +7,8 @@ export const entityLabels: Record<string, string> = {
   lead: "سرنخ",
   import_batch: "فایل ورودی",
   registration: "ثبت‌نام",
+  sale: "فروش",
+  commission_rule: "قاعدهٔ پورسانت",
 };
 
 export const actionLabels: Record<string, string> = {
@@ -32,4 +34,7 @@ export const actionLabels: Record<string, string> = {
   registration_unmatch: "برداشتن تطبیق ثبت‌نام",
   registration_resolve: "انتساب دستی ثبت‌نام",
   registration_cancel: "لغو ثبت‌نام",
+  payment: "ثبت پرداخت",
+  payment_correct: "اصلاح پرداخت",
+  cancel: "لغو",
 };

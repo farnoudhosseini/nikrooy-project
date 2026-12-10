@@ -193,6 +193,91 @@ export type CrmRegistration = {
   note: string;
 };
 
+export type CommissionBasis = "sales" | "commission";
+
+// farnoudhosseini */ One version of the commission rules. The sale uses the version that was valid on its own date.
+export type CommissionRule = {
+  id: string;
+  effectiveFrom: string;
+  agentRate: number;
+  managerBasis: CommissionBasis;
+  managerRate: number;
+  note: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type PaymentMethod = "cash" | "card" | "transfer" | "cheque";
+
+// farnoudhosseini */ A receipt of one sale. A correction keeps the old row and adds the new amount.
+export type SalePayment = {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string;
+  receiptNo: string;
+  note: string;
+  reversed: boolean;
+  replacesId: string | null;
+  actorName: string;
+  createdAt: string;
+};
+
+export type SaleStatus = "open" | "canceled";
+
+export type SaleCommission = {
+  effectiveFrom: string;
+  agentRate: number;
+  managerBasis: CommissionBasis;
+  managerRate: number;
+  agentAmount: number;
+  managerAmount: number;
+};
+
+export type Sale = {
+  id: string;
+  code: string;
+  leadId: string;
+  leadCode: string;
+  leadName: string;
+  agentId: string | null;
+  agentName: string;
+  branchId: string | null;
+  branchName: string;
+  managerName: string;
+  totalAmount: number;
+  soldAt: string;
+  status: SaleStatus;
+  note: string;
+  paid: number;
+  debt: number;
+  commission: SaleCommission | null;
+  payments: SalePayment[];
+  createdAt: string;
+};
+
+export type CommissionPerson = {
+  userId: string;
+  name: string;
+  role: CrmRole;
+  sales: number;
+  totalAmount: number;
+  paid: number;
+  commission: number;
+};
+
+export type FinanceReport = {
+  sales: number;
+  totalAmount: number;
+  paid: number;
+  debt: number;
+  agentCommission: number;
+  managerCommission: number;
+  byMethod: { method: PaymentMethod; amount: number }[];
+  agents: CommissionPerson[];
+  managers: CommissionPerson[];
+};
+
 export type RegistrationSyncOutcome = {
   total: number;
   matched: number;

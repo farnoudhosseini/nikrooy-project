@@ -48,6 +48,8 @@ export type Capability =
   | "registration.view"
   | "registration.match"
   | "commission.manage"
+  | "sale.record"
+  | "sale.cancel"
   | "payment.record"
   | "payment.correct"
   | "finance.view.all"
@@ -89,8 +91,10 @@ const MATRIX: Record<Capability, CrmRole[]> = {
   "registration.view": ["admin", "sales_manager", "accountant", "observer"],
   "registration.match": ["admin", "sales_manager"],
   "commission.manage": ["admin"],
-  "payment.record": ["accountant"],
-  "payment.correct": ["accountant"],
+  "sale.record": ["admin", "sales_manager", "accountant"],
+  "sale.cancel": ["admin", "accountant"],
+  "payment.record": ["admin", "accountant"],
+  "payment.correct": ["admin", "accountant"],
   "finance.view.all": ["admin", "accountant"],
   "finance.view.own": ["sales_manager", "sales_agent"],
   "report.view.all": ["admin", "observer"],

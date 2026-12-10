@@ -235,6 +235,68 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       ALTER TABLE registrations ADD COLUMN source_json TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    version: 7,
+    sql: `
+      CREATE TABLE IF NOT EXISTS commission_rules (
+        id TEXT PRIMARY KEY,
+        effective_from TEXT NOT NULL UNIQUE,
+        agent_rate REAL NOT NULL,
+        manager_basis TEXT NOT NULL DEFAULT 'sales',
+        manager_rate REAL NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_by TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sales (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        lead_id TEXT NOT NULL,
+        agent_id TEXT,
+        branch_id TEXT,
+        total_amount INTEGER NOT NULL,
+        sold_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open',
+        note TEXT NOT NULL DEFAULT '',
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sale_payments (
+        id TEXT PRIMARY KEY,
+        sale_id TEXT NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
+        amount INTEGER NOT NULL,
+        method TEXT NOT NULL DEFAULT 'cash',
+        paid_at TEXT NOT NULL,
+        receipt_no TEXT NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'valid',
+        replaces_id TEXT,
+        actor_id TEXT,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS payment_corrections (
+        id TEXT PRIMARY KEY,
+        payment_id TEXT NOT NULL,
+        sale_id TEXT NOT NULL,
+        before_amount INTEGER NOT NULL,
+        after_amount INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        actor_id TEXT,
+        new_payment_id TEXT,
+        at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_sales_lead ON sales(lead_id, status);
+      CREATE INDEX IF NOT EXISTS idx_sales_agent ON sales(agent_id, sold_at);
+      CREATE INDEX IF NOT EXISTS idx_sales_branch ON sales(branch_id, sold_at);
+      CREATE INDEX IF NOT EXISTS idx_sale_payments_sale ON sale_payments(sale_id, status);
+      CREATE INDEX IF NOT EXISTS idx_payment_corrections_sale ON payment_corrections(sale_id, at);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
@@ -266,6 +328,28 @@ function seed(db: DatabaseSync) {
 
   const insert = db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)");
   for (const [key, value] of Object.entries(defaults)) insert.run(key, value);
+
+  // farnoudhosseini */ One starting rule, so the first sale has a rate of its own time.
+  const rules = db.prepare("SELECT COUNT(*) AS count FROM commission_rules").get() as { count: number };
+  if (Number(rules.count) === 0) {
+    const rate = db.prepare("SELECT value FROM settings WHERE key = 'default_commission_rate'").get() as { value: string } | undefined;
+    const basis = db.prepare("SELECT value FROM settings WHERE key = 'manager_commission_basis'").get() as { value: string } | undefined;
+    const managerRate = db.prepare("SELECT value FROM settings WHERE key = 'manager_commission_rate'").get() as
+      | { value: string }
+      | undefined;
+
+    db.prepare(
+      "INSERT INTO commission_rules (id, effective_from, agent_rate, manager_basis, manager_rate, note, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?)",
+    ).run(
+      "rule-base",
+      new Date().toISOString().slice(0, 10),
+      Number(rate?.value ?? "6"),
+      basis?.value === "commission" ? "commission" : "sales",
+      Number(managerRate?.value ?? "2"),
+      "قاعدهٔ شروع؛ مدیر کل می‌تواند نسخهٔ تازه بسازد.",
+      timestamp,
+    );
+  }
 }
 
 function migrate(db: DatabaseSync) {
