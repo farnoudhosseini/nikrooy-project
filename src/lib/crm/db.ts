@@ -360,6 +360,23 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_messages_outbox ON messages(from_id, created_at);
     `,
   },
+  {
+    version: 11,
+    sql: `
+      CREATE TABLE IF NOT EXISTS agent_rates (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        effective_from TEXT NOT NULL,
+        rate REAL NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        created_by TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (user_id, effective_from)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_agent_rates_user ON agent_rates(user_id, effective_from);
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
@@ -440,6 +457,21 @@ function seed(db: DatabaseSync) {
       "قاعدهٔ شروع؛ مدیر کل می‌تواند نسخهٔ تازه بسازد.",
       timestamp,
     );
+  }
+
+  // farnoudhosseini */ Each person gets a starting rate of his own, taken from the global rule and dated with it,
+  // so the per-person model starts with the same numbers as before.
+  const base = db.prepare("SELECT effective_from, agent_rate FROM commission_rules ORDER BY effective_from LIMIT 1").get() as
+    | { effective_from: string; agent_rate: number }
+    | undefined;
+  if (base) {
+    db.prepare(
+      `INSERT OR IGNORE INTO agent_rates (id, user_id, effective_from, rate, note, created_by, created_at)
+       SELECT 'arate-' || u.id || '-' || ?, u.id, ?, ?, 'نرخ شروع از قاعدهٔ عمومی', NULL, ?
+         FROM users u
+        WHERE u.role IN ('sales_agent', 'sales_manager')
+          AND NOT EXISTS (SELECT 1 FROM agent_rates r WHERE r.user_id = u.id)`,
+    ).run(base.effective_from, base.effective_from, Number(base.agent_rate), timestamp);
   }
 }
 

@@ -223,6 +223,16 @@ export type CommissionRule = {
   createdAt: string;
 };
 
+// farnoudhosseini */ The rate of one person, valid from a date. Each sale uses the version of its own day.
+export type AgentRateRow = {
+  userId: string;
+  name: string;
+  role: CrmRole;
+  rate: number;
+  effectiveFrom: string;
+  own: boolean;
+};
+
 export type PaymentMethod = "cash" | "card" | "transfer" | "cheque";
 
 // farnoudhosseini */ A receipt of one sale. A correction keeps the old row and adds the new amount.

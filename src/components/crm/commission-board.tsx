@@ -11,8 +11,79 @@ import { controlClass } from "@/components/students/fields";
 import { formatJalaliDate } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
 import { formatMoney, managerBasisLabels } from "@/lib/crm/finance-labels";
-import { saveCommissionRuleAction } from "@/lib/crm/finance-actions";
-import type { CommissionPerson, CommissionRule } from "@/lib/crm/types";
+import { roleLabels } from "@/lib/crm/permissions";
+import { saveAgentRateAction, saveCommissionRuleAction } from "@/lib/crm/finance-actions";
+import type { AgentRateRow, CommissionPerson, CommissionRule } from "@/lib/crm/types";
+
+// farnoudhosseini */ The first day that has no version yet: the day after the current one, but never before today.
+function freeDay(lastFrom: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!lastFrom) return today;
+
+  const next = new Date(`${lastFrom}T00:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  const day = next.toISOString().slice(0, 10);
+
+  return day > today ? day : today;
+}
+
+// farnoudhosseini */ One row of the rate board: the admin writes a new rate and the day it starts. The service
+// checks the date, the role and the permission again.
+function RateEditor({ userId, rate, lastFrom }: { userId: string; rate: number; lastFrom: string }) {
+  const router = useRouter();
+  const [value, setValue] = useState(String(rate));
+  const [from, setFrom] = useState(freeDay(lastFrom));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const save = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    const result = await saveAgentRateAction({ userId, effectiveFrom: from, rate: Number(value), note: "" });
+    setBusy(false);
+
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+
+    setNotice(`ثبت شد؛ از ${formatJalaliDate(from)}`);
+    router.refresh();
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <input
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        inputMode="decimal"
+        dir="ltr"
+        className={cn(controlClass, "h-8 w-16 text-[11px]")}
+        aria-label="نرخ تازه"
+      />
+      <input
+        type="date"
+        value={from}
+        onChange={(event) => setFrom(event.target.value)}
+        className={cn(controlClass, "h-8 w-32 text-[10px]")}
+        aria-label="تاریخ شروع"
+      />
+      <button
+        type="button"
+        onClick={() => void save()}
+        disabled={busy || value.trim() === ""}
+        className="inline-flex h-8 items-center gap-1 rounded-lg border border-neutral-10 px-2 text-[10px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50 disabled:opacity-50"
+      >
+        {busy ? <Loader2 className="size-3 animate-spin" strokeWidth={2} aria-hidden="true" /> : null}
+        ثبت
+      </button>
+      {error ? <span className="text-[10px] text-error">{error}</span> : null}
+      {notice ? <span className="text-[10px] text-success">{notice}</span> : null}
+    </div>
+  );
+}
 
 function ShareTable({ title, rows, empty }: { title: string; rows: CommissionPerson[]; empty: string }) {
   return (
@@ -52,11 +123,13 @@ function ShareTable({ title, rows, empty }: { title: string; rows: CommissionPer
 
 export function CommissionBoard({
   rules,
+  rates,
   agents,
   managers,
   canManage,
 }: {
   rules: CommissionRule[];
+  rates: AgentRateRow[];
   agents: CommissionPerson[];
   managers: CommissionPerson[];
   canManage: boolean;
@@ -109,6 +182,47 @@ export function CommissionBoard({
         />
       </div>
 
+      {rates.length > 0 ? (
+        <Card className="p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <p className="text-sm font-semibold text-neutral-90">نرخ پورسانت هر کارشناس</p>
+            <p className="text-[10px] text-neutral-50">هر نرخ از تاریخ خودش اعمال می‌شود؛ فروش قدیمی با نرخ همان روز حساب می‌ماند.</p>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-right text-[11px]">
+              <thead className="bg-neutral-4 text-neutral-60">
+                <tr>
+                  <th className="px-3 py-2 font-medium">نام</th>
+                  <th className="px-3 py-2 font-medium">نقش</th>
+                  <th className="px-3 py-2 font-medium">نرخ فعلی</th>
+                  <th className="px-3 py-2 font-medium">از تاریخ</th>
+                  {canManage ? <th className="px-3 py-2 font-medium">نرخ تازه</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {rates.map((row) => (
+                  <tr key={row.userId} className="border-t border-neutral-10">
+                    <td className="px-3 py-2 text-neutral-90">{row.name}</td>
+                    <td className="px-3 py-2 text-neutral-60">{roleLabels[row.role]}</td>
+                    <td className="px-3 py-2 font-medium text-primary-50">
+                      {toPersianDigits(String(row.rate))}٪
+                      {row.own ? null : <span className="ms-1 text-[10px] text-neutral-40">(پیش‌فرض)</span>}
+                    </td>
+                    <td className="px-3 py-2 text-neutral-60">{row.effectiveFrom ? formatJalaliDate(row.effectiveFrom) : "—"}</td>
+                    {canManage ? (
+                      <td className="px-3 py-2">
+                        <RateEditor userId={row.userId} rate={row.rate} lastFrom={row.effectiveFrom} />
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      ) : null}
+
       {canManage ? (
         <Card className="p-4">
           <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-neutral-90">
@@ -125,7 +239,7 @@ export function CommissionBoard({
               <input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} className={cn(controlClass, "h-9 text-[11px]")} />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[10px] text-neutral-50">نرخ کارشناس (٪)</span>
+              <span className="text-[10px] text-neutral-50">نرخ پیش‌فرض کارشناسان (٪)</span>
               <input value={agentRate} onChange={(event) => setAgentRate(event.target.value)} inputMode="decimal" dir="ltr" className={cn(controlClass, "h-9 text-[11px]")} />
             </label>
             <label className="flex flex-col gap-1">
@@ -168,7 +282,7 @@ export function CommissionBoard({
               <thead className="bg-neutral-4 text-neutral-60">
                 <tr>
                   <th className="px-3 py-2 font-medium">شروع</th>
-                  <th className="px-3 py-2 font-medium">نرخ کارشناس</th>
+                  <th className="px-3 py-2 font-medium">نرخ پیش‌فرض کارشناسان</th>
                   <th className="px-3 py-2 font-medium">مبنای مدیر فروش</th>
                   <th className="px-3 py-2 font-medium">نرخ مدیر فروش</th>
                   <th className="px-3 py-2 font-medium">توضیح</th>

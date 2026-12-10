@@ -14,6 +14,7 @@ type DirectoryModule = typeof import("../src/lib/crm/directory");
 type MessagesModule = typeof import("../src/lib/crm/messages");
 type AssistantModule = typeof import("../src/lib/crm/assistant");
 type ReportsModule = typeof import("../src/lib/crm/reports");
+type CommissionModule = typeof import("../src/lib/crm/commission");
 type DbModule = typeof import("../src/lib/crm/db");
 
 let auth: AuthModule;
@@ -21,6 +22,7 @@ let directory: DirectoryModule;
 let messages: MessagesModule;
 let assistant: AssistantModule;
 let reports: ReportsModule;
+let commission: CommissionModule;
 let db: DbModule;
 
 const SEED_PASSWORD = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
@@ -32,6 +34,7 @@ beforeAll(async () => {
   messages = await import("../src/lib/crm/messages");
   assistant = await import("../src/lib/crm/assistant");
   reports = await import("../src/lib/crm/reports");
+  commission = await import("../src/lib/crm/commission");
 });
 
 afterAll(() => {
@@ -45,7 +48,7 @@ function admin() {
   return user;
 }
 
-function staff(username: string, role: "sales_agent" | "accountant") {
+function staff(username: string, role: "sales_agent" | "accountant" | "observer") {
   const result = directory.saveUser(
     { name: username, username, phone: "", role, branchId: "", active: true },
     admin(),
@@ -136,6 +139,46 @@ describe("permissions on the real account", () => {
     expect(result.ok).toBe(true);
     expect(auth.sessionUser(token)).toBeNull();
     expect(auth.authenticate({ username: user.username, password: "Fresh@123456" }).ok).toBe(true);
+  });
+});
+
+describe("per-agent commission rates", () => {
+  test("each sale uses the rate of its own agent and its own day", () => {
+    const first = staff("rate-agent", "sales_agent");
+    const second = staff("rate-agent-2", "sales_agent");
+
+    expect(commission.saveAgentRate({ userId: first.id, effectiveFrom: "2026-12-01", rate: 10, note: "" }, admin()).ok).toBe(true);
+    expect(commission.saveAgentRate({ userId: first.id, effectiveFrom: "2027-01-01", rate: 20, note: "" }, admin()).ok).toBe(true);
+
+    const older = commission.commissionFor({ soldAt: "2026-12-20T10:00:00.000Z", paid: 1_000_000, agentId: first.id });
+    expect(older?.agentRate).toBe(10);
+    expect(older?.agentAmount).toBe(100_000);
+
+    const newer = commission.commissionFor({ soldAt: "2027-01-10T10:00:00.000Z", paid: 1_000_000, agentId: first.id });
+    expect(newer?.agentRate).toBe(20);
+    expect(newer?.agentAmount).toBe(200_000);
+
+    // A person without his own version uses the fallback rate of the global rule.
+    const fallback = commission.commissionFor({ soldAt: "2026-12-20T10:00:00.000Z", paid: 1_000_000, agentId: second.id });
+    expect(fallback?.agentRate).toBe(commission.ruleFor("2026-12-20")?.agentRate ?? 0);
+  });
+
+  test("only the admin sets a rate, and one day has one rate per person", () => {
+    const agent = staff("rate-denied", "sales_agent");
+
+    expect(commission.saveAgentRate({ userId: agent.id, effectiveFrom: "2026-12-01", rate: 50, note: "" }, agent).ok).toBe(false);
+    expect(commission.saveAgentRate({ userId: agent.id, effectiveFrom: "2026-12-01", rate: 7, note: "" }, admin()).ok).toBe(true);
+    expect(commission.saveAgentRate({ userId: agent.id, effectiveFrom: "2026-12-01", rate: 9, note: "" }, admin()).ok).toBe(false);
+  });
+
+  test("the rate board shows the current rate of each person", () => {
+    const agent = staff("rate-board", "sales_agent");
+    commission.saveAgentRate({ userId: agent.id, effectiveFrom: "2026-12-01", rate: 12, note: "" }, admin());
+
+    const row = commission.agentRateRows(admin(), "2026-12-15").find((item) => item.userId === agent.id);
+    expect(row?.rate).toBe(12);
+    expect(row?.own).toBe(true);
+    expect(row?.effectiveFrom).toBe("2026-12-01");
   });
 });
 

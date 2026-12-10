@@ -4,7 +4,7 @@
 // checks the permission and the scope again, so a direct call from the browser changes nothing.
 import { revalidatePath } from "next/cache";
 import { addPayment, cancelSale, correctPayment, createSale } from "./finance";
-import { saveCommissionRule } from "./commission";
+import { saveAgentRate, saveCommissionRule } from "./commission";
 import { getCurrentUser } from "./session";
 
 function refresh(saleId?: string) {
@@ -58,6 +58,14 @@ export async function saveCommissionRuleAction(input: {
 }) {
   const actor = await getCurrentUser();
   const result = saveCommissionRule(input, actor);
+  refresh();
+
+  return result;
+}
+
+export async function saveAgentRateAction(input: { userId: string; effectiveFrom: string; rate: number; note: string }) {
+  const actor = await getCurrentUser();
+  const result = saveAgentRate(input, actor);
   refresh();
 
   return result;
