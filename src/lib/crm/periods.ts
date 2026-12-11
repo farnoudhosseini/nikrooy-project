@@ -287,6 +287,57 @@ export function periodSummary(actor: CrmUser, month: string): PeriodSummary | nu
   return base;
 }
 
+// farnoudhosseini */ One point of the monthly trend. Oldest month first, so a chart reads from left to right.
+export type PeriodTrendPoint = {
+  month: string;
+  status: CommissionPeriodStatus;
+  paid: number;
+  commission: number;
+};
+
+export function previousMonth(month: string): string {
+  const [year, index] = month.split("-").map(Number);
+  const date = new Date(Date.UTC(year ?? 2000, (index ?? 1) - 1, 1));
+  date.setUTCMonth(date.getUTCMonth() - 1);
+
+  return date.toISOString().slice(0, 7);
+}
+
+// farnoudhosseini */ The trend reads each month through periodSummary, so it follows the same scope and the same
+// frozen numbers as the period board.
+export function periodTrend(actor: CrmUser, limit = 12): PeriodTrendPoint[] {
+  return periodMonths(actor, limit)
+    .map((row) => {
+      const summary = periodSummary(actor, row.month);
+      if (!summary) return null;
+
+      return {
+        month: summary.month,
+        status: summary.status,
+        paid: summary.paid,
+        commission: summary.agentCommission + summary.managerCommission,
+      } satisfies PeriodTrendPoint;
+    })
+    .filter((point): point is PeriodTrendPoint => point !== null)
+    .reverse();
+}
+
+// farnoudhosseini */ The chosen month next to the month before it, so a manager sees the change at a glance.
+export function comparePeriods(actor: CrmUser, month: string): { current: PeriodTrendPoint | null; previous: PeriodTrendPoint | null } {
+  if (!canSeePeriods(actor)) return { current: null, previous: null };
+  if (!MONTH.test(month)) return { current: null, previous: null };
+
+  const current = periodSummary(actor, month);
+  const previous = periodSummary(actor, previousMonth(month));
+
+  return {
+    current: current ? { month: current.month, status: current.status, paid: current.paid, commission: current.agentCommission + current.managerCommission } : null,
+    previous: previous
+      ? { month: previous.month, status: previous.status, paid: previous.paid, commission: previous.agentCommission + previous.managerCommission }
+      : null,
+  };
+}
+
 // farnoudhosseini */ Closing writes one row per person and the closing time. The service refuses a second close and
 // a month without a payment, so a closed payroll always means something.
 export function closePeriod(month: string, actor: CrmUser): ActionResult<{ month: string; lines: number }> {

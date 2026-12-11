@@ -4,10 +4,11 @@ import { PageHeader } from "@/components/panel/page-header";
 import { NoAccess } from "@/components/crm/no-access";
 import { CommissionBoard } from "@/components/crm/commission-board";
 import { PeriodBoard } from "@/components/crm/period-board";
+import { PeriodTrend } from "@/components/crm/period-trend";
 import { can } from "@/lib/crm/permissions";
 import { agentRateRows, canSeeCommission, listCommissionRules } from "@/lib/crm/commission";
 import { financeReport } from "@/lib/crm/finance";
-import { periodMonths, periodSummary } from "@/lib/crm/periods";
+import { comparePeriods, periodMonths, periodSummary, periodTrend } from "@/lib/crm/periods";
 import { getCurrentUser } from "@/lib/crm/session";
 import type { CommissionPeriod } from "@/lib/crm/types";
 
@@ -28,6 +29,8 @@ export default async function CrmCommissionPage({ searchParams }: { searchParams
   const requested = (await searchParams).month ?? "";
   const selected = monthRows.some((row) => row.month === requested) ? requested : (monthRows[0]?.month ?? "");
   const summary = selected ? periodSummary(user, selected) : null;
+  const trend = periodTrend(user);
+  const comparison = selected ? comparePeriods(user, selected) : { current: null, previous: null };
 
   const months: CommissionPeriod[] = monthRows.map((row) => ({
     month: row.month,
@@ -42,6 +45,8 @@ export default async function CrmCommissionPage({ searchParams }: { searchParams
       <PageHeader title="پورسانت" subtitle="دوره‌های ماهانه، نرخ هر کارشناس و سهم هر شخص" icon={BadgePercent} />
 
       <PeriodBoard months={months} summary={summary} canClose={can(user.role, "commission.manage")} />
+
+      <PeriodTrend points={trend} current={comparison.current} previous={comparison.previous} />
 
       <CommissionBoard
         rules={listCommissionRules(user)}

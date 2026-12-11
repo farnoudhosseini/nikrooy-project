@@ -55,21 +55,26 @@ function RateEditor({ userId, rate, lastFrom }: { userId: string; rate: number; 
 
   return (
     <div className="flex flex-wrap items-center gap-1">
-      <input
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        inputMode="decimal"
-        dir="ltr"
-        className={cn(controlClass, "h-8 w-16 text-[11px]")}
-        aria-label="نرخ تازه"
-      />
-      <input
-        type="date"
-        value={from}
-        onChange={(event) => setFrom(event.target.value)}
-        className={cn(controlClass, "h-8 w-32 text-[10px]")}
-        aria-label="تاریخ شروع"
-      />
+      {/* farnoudhosseini */} The control style has a full width, so each field keeps its own width on a wrapper.
+      <span className="w-16 shrink-0">
+        <input
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          inputMode="decimal"
+          dir="ltr"
+          className={cn(controlClass, "h-8 text-[11px]")}
+          aria-label="نرخ تازه"
+        />
+      </span>
+      <span className="w-32 shrink-0">
+        <input
+          type="date"
+          value={from}
+          onChange={(event) => setFrom(event.target.value)}
+          className={cn(controlClass, "h-8 text-[10px]")}
+          aria-label="تاریخ شروع"
+        />
+      </span>
       <button
         type="button"
         onClick={() => void save()}
