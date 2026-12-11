@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, ContactRound, Loader2, Pencil, Plus, Search, UserRoundCheck, X } from "lucide-react";
+import { Building2, Columns3, ContactRound, Loader2, Pencil, Plus, Search, UserRoundCheck, X } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
@@ -12,6 +12,8 @@ import { toPersianDigits } from "@/lib/persian-date";
 import { leadStageLabels, leadStages, leadStageTones, type LeadStage } from "@/lib/crm/lead-stages";
 import { LeadDialog } from "@/components/crm/lead-dialog";
 import { assignLeadsEvenlyAction, assignLeadsToAgentAction, transferLeadBranchAction } from "@/lib/crm/sales-ops-actions";
+import { saveLeadColumnsAction } from "@/lib/crm/leads-actions";
+import { leadColumnOptions, type LeadColumnKey } from "@/lib/crm/lead-column-labels";
 import type { Lead } from "@/lib/crm/types";
 
 type Filters = { search: string; stage: LeadStage | "all"; ownerId: string; archived: boolean };
@@ -23,6 +25,7 @@ export function LeadsBoard({
   owners,
   branches,
   filters,
+  columns,
   canCreate,
   canEditBase,
   canAssign,
@@ -32,6 +35,7 @@ export function LeadsBoard({
   owners: { id: string; name: string }[];
   branches: { id: string; name: string }[];
   filters: Filters;
+  columns: LeadColumnKey[];
   canCreate: boolean;
   canEditBase: boolean;
   canAssign: boolean;
@@ -50,6 +54,45 @@ export function LeadsBoard({
   const [bulkBranch, setBulkBranch] = useState("");
   const [bulkReason, setBulkReason] = useState("");
   const [busy, setBusy] = useState("");
+
+  // farnoudhosseini */ Each person chooses the columns of his own list; the choice is saved on his account.
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [columnKeys, setColumnKeys] = useState<LeadColumnKey[]>(columns);
+  const [columnsError, setColumnsError] = useState("");
+
+  const toggleColumn = async (key: LeadColumnKey) => {
+    const next = columnKeys.includes(key) ? columnKeys.filter((item) => item !== key) : [...columnKeys, key];
+    const ordered = leadColumnOptions.map((option) => option.key).filter((item) => next.includes(item));
+
+    if (ordered.length === 0) {
+      setColumnsError("حداقل یک ستون را نگه دارید.");
+      return;
+    }
+
+    const before = columnKeys;
+    setColumnKeys(ordered);
+    setColumnsError("");
+
+    const result = await saveLeadColumnsAction(ordered.map(String));
+    if (!result.ok) {
+      setColumnKeys(before);
+      setColumnsError(result.error);
+      return;
+    }
+
+    router.refresh();
+  };
+
+  const cellValue = (key: LeadColumnKey, lead: Lead): ReactNode => {
+    if (key === "gradeCity") return [lead.grade, lead.city].filter(Boolean).join(" / ") || "—";
+    if (key === "source") return lead.source || "—";
+    if (key === "intent") return lead.intent || "—";
+    if (key === "guardianName") return lead.guardianName || "—";
+    if (key === "guardianPhone") return <span dir="ltr">{lead.guardianPhone || "—"}</span>;
+    if (key === "note") return lead.note ? <span className="line-clamp-2 block max-w-48">{lead.note}</span> : "—";
+
+    return formatJalaliDate(lead.createdAt);
+  };
 
   const toggle = (id: string) => setSelected((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   const allSelected = rows.length > 0 && selected.length === rows.length;
@@ -147,6 +190,18 @@ export function LeadsBoard({
 
         <p className="text-[11px] text-neutral-50">{toPersianDigits(String(rows.length))} سرنخ</p>
 
+        <button
+          type="button"
+          onClick={() => setColumnsOpen((open) => !open)}
+          className={cn(
+            "inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[11px] transition",
+            columnsOpen ? "border-primary-30 text-primary-50" : "border-neutral-10 text-neutral-60 hover:border-primary-30 hover:text-primary-50",
+          )}
+        >
+          <Columns3 className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+          ستون‌های من
+        </button>
+
         {canCreate ? (
           <button
             type="button"
@@ -161,6 +216,35 @@ export function LeadsBoard({
 
       {error ? <p className="text-[11px] font-medium text-error">{error}</p> : null}
       {notice ? <p className="text-[11px] font-medium text-success">{notice}</p> : null}
+
+      {columnsOpen ? (
+        <Card className="p-4">
+          <p className="mb-2 text-[11px] font-semibold text-neutral-90">ستون‌های فهرست برای حساب شما</p>
+          <div className="flex flex-wrap gap-2">
+            {leadColumnOptions.map((option) => (
+              <label
+                key={option.key}
+                className={cn(
+                  "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[10px] transition",
+                  columnKeys.includes(option.key)
+                    ? "border-primary-30 bg-primary-5 text-primary-50"
+                    : "border-neutral-10 text-neutral-60 hover:border-primary-30",
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={columnKeys.includes(option.key)}
+                  onChange={() => void toggleColumn(option.key)}
+                  className="size-3"
+                />
+                {option.label}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-neutral-40">کد، نام، همراه، وضعیت، کارشناس، شعبه و آخرین تغییر همیشه هستند.</p>
+          {columnsError ? <p className="mt-1 text-[10px] font-medium text-error">{columnsError}</p> : null}
+        </Card>
+      ) : null}
 
       {selected.length > 0 ? (
         <Card className="flex flex-col gap-3 p-4">
@@ -286,7 +370,11 @@ export function LeadsBoard({
                   <th className="px-3 py-2 font-medium">کد</th>
                   <th className="px-3 py-2 font-medium">نام</th>
                   <th className="px-3 py-2 font-medium">همراه</th>
-                  <th className="px-3 py-2 font-medium">پایه/شهر</th>
+                  {columnKeys.map((key) => (
+                    <th key={key} className="px-3 py-2 font-medium">
+                      {leadColumnOptions.find((option) => option.key === key)?.label ?? key}
+                    </th>
+                  ))}
                   <th className="px-3 py-2 font-medium">وضعیت</th>
                   <th className="px-3 py-2 font-medium">کارشناس</th>
                   <th className="px-3 py-2 font-medium">شعبه</th>
@@ -316,7 +404,11 @@ export function LeadsBoard({
                     <td className="px-3 py-2 text-neutral-60" dir="ltr">
                       {lead.phone}
                     </td>
-                    <td className="px-3 py-2 text-neutral-60">{[lead.grade, lead.city].filter(Boolean).join(" / ") || "—"}</td>
+                    {columnKeys.map((key) => (
+                      <td key={key} className="px-3 py-2 text-neutral-60">
+                        {cellValue(key, lead)}
+                      </td>
+                    ))}
                     <td className="px-3 py-2">
                       <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-medium", leadStageTones[lead.stage])}>{leadStageLabels[lead.stage]}</span>
                     </td>

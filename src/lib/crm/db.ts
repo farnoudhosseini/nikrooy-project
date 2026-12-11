@@ -409,6 +409,17 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       CREATE INDEX IF NOT EXISTS idx_period_lines_month ON commission_period_lines(month, user_id);
     `,
   },
+  {
+    version: 13,
+    sql: `
+      CREATE TABLE IF NOT EXISTS lead_view_columns (
+        user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        column_key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, column_key)
+      );
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

@@ -4,6 +4,7 @@
 // checks the permission again, so a direct call from the browser changes nothing.
 import { revalidatePath } from "next/cache";
 import { addLeadNote, archiveLead, assignLead, mergeLeads, requestLeadArchive, restoreLead, saveLead, setLeadStage } from "./leads";
+import { saveLeadColumns } from "./lead-columns";
 import { getCurrentUser } from "./session";
 import type { LeadStage } from "./lead-stages";
 import type { LeadInput } from "./types";
@@ -75,6 +76,15 @@ export async function addLeadNoteAction(leadId: string, body: string) {
   const actor = await getCurrentUser();
   const result = addLeadNote(leadId, body, actor);
   refresh(leadId);
+
+  return result;
+}
+
+// farnoudhosseini */ The chosen columns belong to the account of the caller, not to the browser.
+export async function saveLeadColumnsAction(columns: string[]) {
+  const actor = await getCurrentUser();
+  const result = saveLeadColumns(columns, actor);
+  revalidatePath("/panel/crm/leads");
 
   return result;
 }
