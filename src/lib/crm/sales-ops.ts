@@ -203,7 +203,7 @@ export function closeFollowup(followupId: string, result: string, actor: CrmUser
   }
 }
 
-export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOpen?: boolean } = {}): Followup[] {
+export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOpen?: boolean; limit?: number } = {}): Followup[] {
   const filters: string[] = [];
   const params: string[] = [];
 
@@ -227,19 +227,20 @@ export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOp
 
   const rows = getDb()
     .prepare(
-      `SELECT f.id, f.lead_id, f.priority, f.due_at, f.note, f.result, f.created_at,
+      `SELECT f.id, f.lead_id, f.priority, f.status, f.due_at, f.note, f.result, f.created_at,
               l.code AS lead_code, l.full_name AS lead_name, COALESCE(u.name, '') AS owner_name
          FROM followups f
          JOIN leads l ON l.id = f.lead_id
          LEFT JOIN users u ON u.id = f.owner_id
         ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""}
      ORDER BY f.status, CASE f.priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, f.created_at DESC
-        LIMIT 100`,
+        LIMIT ${Math.max(1, Math.trunc(options.limit ?? 100))}`,
     )
     .all(...params) as {
     id: string;
     lead_id: string;
     priority: string;
+    status: string;
     due_at: string | null;
     note: string;
     result: string;
@@ -256,6 +257,7 @@ export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOp
     leadName: row.lead_name,
     ownerName: row.owner_name,
     priority: isPriority(row.priority) ? row.priority : "normal",
+    status: row.status === "done" ? "done" : "open",
     dueAt: row.due_at,
     note: row.note,
     result: row.result,

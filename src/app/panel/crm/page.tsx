@@ -36,6 +36,7 @@ const exportLabels: Record<ReportKind, string> = {
   leads: "خروجی سرنخ‌ها",
   agents: "خروجی شاخص کارشناسان",
   sales: "خروجی فروش و پورسانت",
+  followups: "خروجی پیگیری‌ها",
 };
 
 // farnoudhosseini */ Home of Sayareh for the role of the person: the numbers of his scope only, the two agent
@@ -92,10 +93,16 @@ export default async function CrmHomePage() {
     : user.branchName || "شعبهٔ شما";
 
   // farnoudhosseini */ A button appears only when the role may export that file and there is a row in it.
-  const exportKinds = (["leads", "agents", "sales"] as ReportKind[]).filter(
+  const exportKinds = (["leads", "agents", "sales", "followups"] as ReportKind[]).filter(
     (kind) =>
       reportKindAllowed(user, kind) &&
-      (kind === "leads" ? (data.leads?.total ?? 0) > 0 : kind === "agents" ? (data.agents?.length ?? 0) > 0 : (data.finance?.sales ?? 0) > 0),
+      (kind === "leads"
+        ? (data.leads?.total ?? 0) > 0
+        : kind === "agents"
+          ? (data.agents?.length ?? 0) > 0
+          : kind === "followups"
+            ? data.followups !== null
+            : (data.finance?.sales ?? 0) > 0),
   );
 
   return (

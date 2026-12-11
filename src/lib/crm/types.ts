@@ -149,6 +149,8 @@ export type LeadContact = {
 
 export type FollowupPriority = "low" | "normal" | "high";
 
+export type FollowupStatus = "open" | "done";
+
 export type Followup = {
   id: string;
   leadId: string;
@@ -156,6 +158,7 @@ export type Followup = {
   leadName: string;
   ownerName: string;
   priority: FollowupPriority;
+  status: FollowupStatus;
   dueAt: string | null;
   note: string;
   result: string;
@@ -352,7 +355,7 @@ export type AgentIndex = {
   firstContactHours: number | null;
 };
 
-export type ReportKind = "leads" | "agents" | "sales";
+export type ReportKind = "leads" | "agents" | "sales" | "followups";
 
 export type RoleDashboard = {
   leads: { total: number; registered: number; conversion: number; byStage: { stage: LeadStage; count: number }[] } | null;

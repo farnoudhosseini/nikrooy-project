@@ -4,6 +4,8 @@ import { getDb } from "./db";
 import { can } from "./permissions";
 import { canSeeLeads, listLeads } from "./leads";
 import { canSeeFinance, listSales } from "./finance";
+import { listFollowups } from "./sales-ops";
+import { priorityLabels } from "./sales-labels";
 import { isLeadStage, leadStageLabels, protectedStage } from "./lead-stages";
 import { formatJalaliDate } from "@/lib/maz/format";
 import type { SheetTable } from "@/lib/maz/xlsx";
@@ -87,6 +89,7 @@ export function leadConversion(actor: CrmUser): { total: number; registered: num
 export function reportKindAllowed(actor: CrmUser, kind: ReportKind): boolean {
   if (kind === "leads") return canSeeLeads(actor);
   if (kind === "sales") return canSeeFinance(actor);
+  if (kind === "followups") return can(actor.role, "followup.view.all") || can(actor.role, "followup.view.own");
 
   return canSeeAgentIndices(actor);
 }
@@ -128,6 +131,26 @@ export function exportTable(actor: CrmUser, kind: ReportKind): SheetTable | null
         String(row.conversion),
         String(row.contacted),
         row.firstContactHours === null ? "—" : String(row.firstContactHours),
+      ]),
+    };
+  }
+
+  // farnoudhosseini */ The follow-up file holds open and closed ones, cut by the same scope as the screen.
+  if (kind === "followups") {
+    const rows = listFollowups(actor, { onlyOpen: false, limit: 5000 });
+    if (rows.length === 0) return null;
+
+    return {
+      headers: ["کد سرنخ", "نام", "موضوع", "کارشناس", "اولویت", "زمان", "وضعیت", "نتیجه"],
+      rows: rows.map((row) => [
+        row.leadCode,
+        row.leadName,
+        row.note,
+        row.ownerName || "بدون کارشناس",
+        priorityLabels[row.priority],
+        row.dueAt ? formatJalaliDate(row.dueAt) : "بدون زمان",
+        row.status === "done" ? "بسته" : "باز",
+        row.result,
       ]),
     };
   }

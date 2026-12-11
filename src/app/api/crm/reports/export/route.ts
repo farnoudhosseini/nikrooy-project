@@ -7,7 +7,7 @@ import type { ReportKind } from "@/lib/crm/types";
 
 export const runtime = "nodejs";
 
-const kinds: ReportKind[] = ["leads", "agents", "sales"];
+const kinds: ReportKind[] = ["leads", "agents", "sales", "followups"];
 
 export async function GET(request: Request) {
   const actor = await getCurrentUser();

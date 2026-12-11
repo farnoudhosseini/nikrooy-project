@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Clock } from "lucide-react";
+import { Clock, FileSpreadsheet } from "lucide-react";
 import { PageHeader } from "@/components/panel/page-header";
 import { Card } from "@/components/ui/card";
 import { NoAccess } from "@/components/crm/no-access";
@@ -29,6 +29,17 @@ export default async function CrmFollowupsPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="پیگیری‌ها" subtitle="پیگیری‌های باز، با اولویت و زمان اختیاری" icon={Clock} />
+
+      <Card className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <p className="text-[11px] text-neutral-50">فایل اکسل پیگیری‌ها شامل پیگیری‌های باز و بستهٔ محدودهٔ شماست.</p>
+        <a
+          href="/api/crm/reports/export?kind=followups"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50"
+        >
+          <FileSpreadsheet className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+          خروجی اکسل پیگیری‌ها
+        </a>
+      </Card>
 
       <Card className="p-0">
         {rows.length === 0 ? (
