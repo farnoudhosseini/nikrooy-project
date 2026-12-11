@@ -37,7 +37,6 @@ export async function setBranchActiveAction(branchId: string, active: boolean) {
 export async function saveUserAction(input: {
   id?: string;
   name: string;
-  username: string;
   phone: string;
   role: CrmRole;
   branchId: string;

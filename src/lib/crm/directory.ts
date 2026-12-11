@@ -4,7 +4,6 @@ import { getDb, newId, withTransaction } from "./db";
 import { listAudit, recordAudit } from "./audit";
 import { can, crmRoles, type CrmRole } from "./permissions";
 import { normalizeText } from "@/lib/maz/normalize";
-import { hashPassword, passwordProblem } from "./password";
 import type { ActionResult, Branch, CrmDashboard, CrmUser } from "./types";
 
 type BranchSql = {
@@ -23,15 +22,15 @@ type BranchSql = {
 type UserSql = {
   id: string;
   name: string;
-  username: string;
   phone: string;
   role: string;
   branch_id: string | null;
   active: number;
-  must_change_password: number;
   created_at: string;
   branch_name: string | null;
 };
+
+const USER_COLUMNS = "u.id, u.name, u.phone, u.role, u.branch_id, u.active, u.created_at, b.name AS branch_name";
 
 function toRole(value: string): CrmRole {
   return crmRoles.find((role) => role === value) ?? "observer";
@@ -41,13 +40,11 @@ function mapUser(row: UserSql): CrmUser {
   return {
     id: row.id,
     name: row.name,
-    username: row.username,
     phone: row.phone,
     role: toRole(row.role),
     branchId: row.branch_id,
     branchName: row.branch_name ?? "",
     active: row.active === 1,
-    mustChangePassword: row.must_change_password === 1,
     createdAt: row.created_at,
   };
 }
@@ -57,7 +54,7 @@ export function listUsers(actor: CrmUser): CrmUser[] {
 
   const rows = getDb()
     .prepare(
-      `SELECT u.id, u.name, u.username, u.phone, u.role, u.branch_id, u.active, u.must_change_password, u.created_at, b.name AS branch_name
+      `SELECT ${USER_COLUMNS}
          FROM users u LEFT JOIN branches b ON b.id = u.branch_id
         ${actor.role === "sales_manager" ? "WHERE u.branch_id = ?" : ""}
      ORDER BY u.active DESC, u.name`,
@@ -70,7 +67,7 @@ export function listUsers(actor: CrmUser): CrmUser[] {
 export function getUser(id: string): CrmUser | null {
   const row = getDb()
     .prepare(
-      `SELECT u.id, u.name, u.username, u.phone, u.role, u.branch_id, u.active, u.must_change_password, u.created_at, b.name AS branch_name
+      `SELECT ${USER_COLUMNS}
          FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = ?`,
     )
     .get(id) as UserSql | undefined;
@@ -78,39 +75,19 @@ export function getUser(id: string): CrmUser | null {
   return row ? mapUser(row) : null;
 }
 
-// farnoudhosseini */ The admin gives an account its first password, or a new one after a loss. The account must
-// choose a password of its own at the next login, and every open session of it ends at once.
-export function setUserPassword(userId: string, password: string, actor: CrmUser): ActionResult {
-  if (!can(actor.role, "user.manage")) return { ok: false, error: "فقط مدیر کل اجازهٔ تعیین گذرواژه را دارد." };
+// farnoudhosseini */ The account that every request acts with, because the panel has no login. The head account is
+// the first active admin; an account without an active admin falls back to the first active account.
+export function panelOwner(): CrmUser | null {
+  const row = getDb()
+    .prepare(
+      `SELECT ${USER_COLUMNS}
+         FROM users u LEFT JOIN branches b ON b.id = u.branch_id
+     ORDER BY CASE WHEN u.role = 'admin' AND u.active = 1 THEN 0 WHEN u.active = 1 THEN 1 ELSE 2 END, u.created_at
+        LIMIT 1`,
+    )
+    .get() as UserSql | undefined;
 
-  const problem = passwordProblem(password);
-  if (problem) return { ok: false, error: problem };
-
-  const before = getUser(userId);
-  if (!before) return { ok: false, error: "این کاربر پیدا نشد." };
-
-  try {
-    withTransaction((tx) => {
-      const timestamp = new Date().toISOString();
-      tx.prepare(
-        "UPDATE users SET password_hash = ?, must_change_password = 1, password_changed_at = ?, updated_at = ? WHERE id = ?",
-      ).run(hashPassword(password), timestamp, timestamp, userId);
-      tx.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
-
-      recordAudit(tx, {
-        entity: "user",
-        entityId: userId,
-        action: "password_reset",
-        actorId: actor.id,
-        before: { username: before.username },
-        after: { username: before.username, mustChangePassword: true },
-      });
-    });
-
-    return { ok: true, data: undefined };
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "تعیین گذرواژه انجام نشد." };
-  }
+  return row ? mapUser(row) : null;
 }
 
 export function listBranches(actor: CrmUser): Branch[] {
@@ -252,11 +229,11 @@ export function setBranchActive(branchId: string, active: boolean, actor: CrmUse
 }
 
 function userSnapshot(user: CrmUser): Record<string, unknown> {
-  return { name: user.name, username: user.username, phone: user.phone, role: user.role, branchId: user.branchId, active: user.active };
+  return { name: user.name, phone: user.phone, role: user.role, branchId: user.branchId, active: user.active };
 }
 
 export function saveUser(
-  input: { id?: string; name: string; username: string; phone: string; role: CrmRole; branchId: string; active: boolean },
+  input: { id?: string; name: string; phone: string; role: CrmRole; branchId: string; active: boolean },
   actor: CrmUser,
 ): ActionResult<{ id: string }> {
   if (!can(actor.role, "user.manage")) return { ok: false, error: "فقط مدیر کل اجازهٔ مدیریت کاربران را دارد." };
@@ -264,15 +241,6 @@ export function saveUser(
   const name = input.name.trim();
   if (!name) return { ok: false, error: "نام کاربر الزامی است." };
   if (!crmRoles.includes(input.role)) return { ok: false, error: "نقش انتخاب‌شده معتبر نیست." };
-
-  const username = input.username.trim().toLowerCase();
-  if (!/^[a-z0-9._-]{3,32}$/.test(username))
-    return { ok: false, error: "نام کاربری باید ۳ تا ۳۲ نویسهٔ لاتین، رقم، نقطه، خط تیره یا زیرخط باشد." };
-
-  const clash = getDb()
-    .prepare("SELECT id FROM users WHERE LOWER(username) = ? AND id <> ?")
-    .get(username, input.id ?? "") as { id: string } | undefined;
-  if (clash) return { ok: false, error: "این نام کاربری قبلاً گرفته شده است." };
 
   const branchId = input.branchId.trim();
   if (branchId) {
@@ -290,9 +258,8 @@ export function saveUser(
         if (before.id === actor.id && (!input.active || input.role !== "admin"))
           return { ok: false as const, error: "نمی‌توانید نقش یا وضعیت حساب خودتان را تغییر دهید." };
 
-        tx.prepare("UPDATE users SET name = ?, username = ?, phone = ?, role = ?, branch_id = ?, active = ?, updated_at = ? WHERE id = ?").run(
+        tx.prepare("UPDATE users SET name = ?, phone = ?, role = ?, branch_id = ?, active = ?, updated_at = ? WHERE id = ?").run(
           name,
-          username,
           input.phone.trim(),
           input.role,
           branchId || null,
@@ -307,7 +274,7 @@ export function saveUser(
           action: "update",
           actorId: actor.id,
           before: userSnapshot(before),
-          after: { name, username, phone: input.phone.trim(), role: input.role, branchId: branchId || null, active: input.active },
+          after: { name, phone: input.phone.trim(), role: input.role, branchId: branchId || null, active: input.active },
         });
 
         return { ok: true as const, data: { id: input.id } };
@@ -315,15 +282,15 @@ export function saveUser(
 
       const id = newId("user");
       tx.prepare(
-        "INSERT INTO users (id, name, username, phone, role, branch_id, active, external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
-      ).run(id, name, username, input.phone.trim(), input.role, branchId || null, input.active ? 1 : 0, timestamp, timestamp);
+        "INSERT INTO users (id, name, phone, role, branch_id, active, external_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+      ).run(id, name, input.phone.trim(), input.role, branchId || null, input.active ? 1 : 0, timestamp, timestamp);
 
       recordAudit(tx, {
         entity: "user",
         entityId: id,
         action: "create",
         actorId: actor.id,
-        after: { name, username, phone: input.phone.trim(), role: input.role, branchId: branchId || null, active: input.active },
+        after: { name, phone: input.phone.trim(), role: input.role, branchId: branchId || null, active: input.active },
       });
 
       return { ok: true as const, data: { id } };

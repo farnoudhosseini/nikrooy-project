@@ -9,13 +9,11 @@ export type ActionResult<T = undefined> =
 export type CrmUser = {
   id: string;
   name: string;
-  username: string;
   phone: string;
   role: CrmRole;
   branchId: string | null;
   branchName: string;
   active: boolean;
-  mustChangePassword: boolean;
   createdAt: string;
 };
 

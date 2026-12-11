@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
@@ -13,7 +12,6 @@ import {
   FileUp,
   History,
   LayoutDashboard,
-  LogOut,
   MessageSquare,
   Sparkles,
   Settings2,
@@ -25,7 +23,6 @@ import {
 import { NotificationsMenu } from "@/components/crm/notifications-menu";
 import { cn } from "@/lib/cn";
 import { can, roleLabels, type Capability } from "@/lib/crm/permissions";
-import { logoutAction } from "@/lib/crm/auth-actions";
 import type { CrmUser, NotificationItem } from "@/lib/crm/types";
 
 // farnoudhosseini */ A tab appears only when the role has one of its permissions. The page checks again, but the
@@ -47,8 +44,8 @@ const tabs: { href: string; label: string; icon: LucideIcon; exact?: boolean; an
   { href: "/panel/crm/settings", label: "تنظیمات", icon: Settings2, anyOf: ["settings.manage"] },
 ];
 
-// farnoudhosseini */ Chrome of the CRM: section tabs and the real account card. The account comes from the login
-// session; the card only links to it and signs out.
+// farnoudhosseini */ Chrome of the CRM: section tabs and the account card. The panel has no login, so the card only
+// shows the head account and links to it.
 export function CrmShell({
   user,
   notifications,
@@ -61,16 +58,6 @@ export function CrmShell({
   unreadMessages: number;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const [pending, setPending] = useState(false);
-
-  const signOut = async () => {
-    setPending(true);
-    await logoutAction();
-    router.replace("/login");
-    router.refresh();
-    setPending(false);
-  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -125,17 +112,6 @@ export function CrmShell({
           >
             حساب من
           </Link>
-
-          <button
-            type="button"
-            onClick={() => void signOut()}
-            disabled={pending}
-            className="inline-flex items-center gap-1 rounded-lg border border-neutral-10 px-2 py-1 text-[10px] text-neutral-50 transition hover:border-error hover:text-error disabled:opacity-50"
-            title="خروج از حساب"
-          >
-            <LogOut className="size-3" strokeWidth={2} aria-hidden="true" />
-            خروج
-          </button>
         </div>
       </div>
     </div>

@@ -1,4 +1,4 @@
-// farnoudhosseini */ Integration test of the CRM server layer. It runs on a temporary database: login and sessions,
+// farnoudhosseini */ Integration test of the CRM server layer. It runs on a temporary database: the head account,
 // the permission checks, messages with their notice, the local assistant answer and the export scope.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, rmSync } from "node:fs";
@@ -13,7 +13,6 @@ process.env.CRM_BACKUP_DIR = BACKUP_DIR;
 process.env.CRM_BACKUP_COPY_DIR = COPY_DIR;
 process.env.CRM_AI_API_KEY = "";
 
-type AuthModule = typeof import("../src/lib/crm/auth");
 type DirectoryModule = typeof import("../src/lib/crm/directory");
 type MessagesModule = typeof import("../src/lib/crm/messages");
 type AssistantModule = typeof import("../src/lib/crm/assistant");
@@ -27,7 +26,6 @@ type LeadColumnsModule = typeof import("../src/lib/crm/lead-columns");
 type SalesOpsModule = typeof import("../src/lib/crm/sales-ops");
 type BackupModule = typeof import("../src/lib/crm/backup");
 
-let auth: AuthModule;
 let directory: DirectoryModule;
 let messages: MessagesModule;
 let assistant: AssistantModule;
@@ -41,11 +39,8 @@ let leadColumns: LeadColumnsModule;
 let salesOps: SalesOpsModule;
 let backup: BackupModule;
 
-const SEED_PASSWORD = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
-
 beforeAll(async () => {
   db = await import("../src/lib/crm/db");
-  auth = await import("../src/lib/crm/auth");
   directory = await import("../src/lib/crm/directory");
   messages = await import("../src/lib/crm/messages");
   assistant = await import("../src/lib/crm/assistant");
@@ -72,68 +67,43 @@ function admin() {
   return user;
 }
 
-function staff(username: string, role: "sales_agent" | "accountant" | "observer") {
-  const result = directory.saveUser(
-    { name: username, username, phone: "", role, branchId: "", active: true },
-    admin(),
-  );
+function staff(name: string, role: "sales_agent" | "accountant" | "observer") {
+  const result = directory.saveUser({ name, phone: "", role, branchId: "", active: true }, admin());
   expect(result.ok).toBe(true);
 
-  const created = directory.listUsers(admin()).find((user) => user.username === username);
+  const created = directory.listUsers(admin()).find((user) => user.name === name);
   if (!created) throw new Error("staff was not created");
 
   return created;
 }
 
-describe("login and sessions", () => {
-  test("the seeded admin signs in and gets a username", () => {
-    expect(admin().username).toBe("admin");
-    expect(admin().mustChangePassword).toBe(true);
-
-    const result = auth.authenticate({ username: "ADMIN", password: SEED_PASSWORD });
-    expect(result.ok).toBe(true);
+describe("the head account without a login", () => {
+  test("the panel acts with the active admin and has no credentials", () => {
+    const user = directory.panelOwner();
+    expect(user?.id).toBe("user-admin");
+    expect(user?.role).toBe("admin");
+    expect(Object.keys(user ?? {})).not.toContain("username");
+    expect(Object.keys(user ?? {})).not.toContain("mustChangePassword");
   });
 
-  test("a wrong password gives the same message and no session", () => {
-    const result = auth.authenticate({ username: "admin", password: "not-the-password" });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toBe("نام کاربری یا گذرواژه درست نیست.");
-  });
+  test("a login table and its columns are gone from the schema", () => {
+    const tables = db.getDb().prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
+    const names = tables.map((table) => table.name);
+    expect(names).not.toContain("sessions");
+    expect(names).not.toContain("login_attempts");
 
-  test("a session names its account and stops after revoke", () => {
-    const { token } = auth.createSession("user-admin");
-    expect(auth.sessionUser(token)?.id).toBe("user-admin");
-
-    auth.revokeSessions("user-admin");
-    expect(auth.sessionUser(token)).toBeNull();
-  });
-
-  test("a password change refreshes the flag and the hash", () => {
-    const before = auth.authenticate({ username: "admin", password: SEED_PASSWORD });
-    expect(before.ok).toBe(true);
-
-    auth.changeOwnPassword("user-admin", SEED_PASSWORD, "Admin@123456");
-    expect(directory.getUser("user-admin")?.mustChangePassword).toBe(false);
-    expect(auth.authenticate({ username: "admin", password: "Admin@123456" }).ok).toBe(true);
-  });
-
-  test("five wrong tries close the login for a while", () => {
-    const user = staff("limit-user", "sales_agent");
-
-    for (let index = 0; index < 5; index += 1) {
-      expect(auth.authenticate({ username: user.username, password: `wrong-${index}` }).ok).toBe(false);
-    }
-
-    const blocked = auth.authenticate({ username: user.username, password: SEED_PASSWORD });
-    expect(blocked.ok).toBe(false);
-    if (!blocked.ok) expect(blocked.error).toContain("دقیقه بعد");
+    const columns = db.getDb().prepare("PRAGMA table_info(users)").all() as { name: string }[];
+    const fields = columns.map((column) => column.name);
+    expect(fields).not.toContain("username");
+    expect(fields).not.toContain("password_hash");
+    expect(fields).not.toContain("must_change_password");
   });
 });
 
 describe("permissions on the real account", () => {
   test("an agent cannot create an account", () => {
     const agent = staff("permission-agent", "sales_agent");
-    const result = directory.saveUser({ name: "دوم", username: "other", phone: "", role: "observer", branchId: "", active: true }, agent);
+    const result = directory.saveUser({ name: "دوم", phone: "", role: "observer", branchId: "", active: true }, agent);
 
     expect(result.ok).toBe(false);
   });
@@ -155,14 +125,10 @@ describe("permissions on the real account", () => {
     expect(reports.reportKindAllowed(admin(), "agents")).toBe(true);
   });
 
-  test("the admin sets a password and the old session stops", () => {
-    const user = staff("reset-target", "accountant");
-    const { token } = auth.createSession(user.id);
-
-    const result = directory.setUserPassword(user.id, "Fresh@123456", admin());
-    expect(result.ok).toBe(true);
-    expect(auth.sessionUser(token)).toBeNull();
-    expect(auth.authenticate({ username: user.username, password: "Fresh@123456" }).ok).toBe(true);
+  test("the admin builds an account from a name, a role and a branch", () => {
+    const user = staff("account-target", "accountant");
+    expect(user.role).toBe("accountant");
+    expect(user.active).toBe(true);
   });
 });
 

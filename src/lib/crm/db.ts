@@ -3,7 +3,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { hashPassword } from "./password";
 
 const DB_PATH = process.env.CRM_DB_PATH ?? join(process.cwd(), "data", "crm.sqlite");
 
@@ -420,6 +419,18 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       );
     `,
   },
+  {
+    version: 14,
+    sql: `
+      DROP INDEX IF EXISTS idx_users_username;
+      DROP TABLE IF EXISTS sessions;
+      DROP TABLE IF EXISTS login_attempts;
+      ALTER TABLE users DROP COLUMN username;
+      ALTER TABLE users DROP COLUMN password_hash;
+      ALTER TABLE users DROP COLUMN must_change_password;
+      ALTER TABLE users DROP COLUMN password_changed_at;
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens
@@ -439,34 +450,6 @@ function seed(db: DatabaseSync) {
     db.prepare(
       "INSERT INTO users (id, name, phone, role, branch_id, active, external_id, created_at, updated_at) VALUES (?, ?, '', 'admin', ?, 1, NULL, ?, ?)",
     ).run("user-admin", "مدیر کل", "branch-main", timestamp, timestamp);
-  }
-
-  // farnoudhosseini */ Every account needs a login. Accounts made before this migration get a username and one
-  // starting password; the first login asks the person to choose a password of his own.
-  const fresh = db.prepare("SELECT id, role, phone FROM users WHERE username = ''").all() as {
-    id: string;
-    role: string;
-    phone: string;
-  }[];
-  const used = new Set(
-    (db.prepare("SELECT username FROM users WHERE username <> ''").all() as { username: string }[]).map((row) => row.username.toLowerCase()),
-  );
-  const starter = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
-  let counter = 1;
-
-  for (const row of fresh) {
-    let candidate = row.role === "admin" ? "admin" : `user${counter}`;
-    while (used.has(candidate)) {
-      counter += 1;
-      candidate = row.role === "admin" && !used.has("admin") ? "admin" : `user${counter}`;
-    }
-
-    db.prepare(
-      "UPDATE users SET username = ?, password_hash = ?, must_change_password = 1, updated_at = ? WHERE id = ?",
-    ).run(candidate, hashPassword(starter), timestamp, row.id);
-
-    used.add(candidate);
-    counter += 1;
   }
 
   const defaults: Record<string, string> = {
