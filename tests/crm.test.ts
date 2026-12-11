@@ -1,12 +1,16 @@
 // farnoudhosseini */ Integration test of the CRM server layer. It runs on a temporary database: login and sessions,
 // the permission checks, messages with their notice, the local assistant answer and the export scope.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const DB_PATH = join(tmpdir(), `crm-test-${Date.now()}.sqlite`);
+const BACKUP_DIR = join(tmpdir(), `crm-test-backups-${Date.now()}`);
+const COPY_DIR = join(tmpdir(), `crm-test-copy-${Date.now()}`);
 process.env.CRM_DB_PATH = DB_PATH;
+process.env.CRM_BACKUP_DIR = BACKUP_DIR;
+process.env.CRM_BACKUP_COPY_DIR = COPY_DIR;
 process.env.CRM_AI_API_KEY = "";
 
 type AuthModule = typeof import("../src/lib/crm/auth");
@@ -19,6 +23,9 @@ type PeriodsModule = typeof import("../src/lib/crm/periods");
 type LeadsModule = typeof import("../src/lib/crm/leads");
 type FinanceModule = typeof import("../src/lib/crm/finance");
 type DbModule = typeof import("../src/lib/crm/db");
+type LeadColumnsModule = typeof import("../src/lib/crm/lead-columns");
+type SalesOpsModule = typeof import("../src/lib/crm/sales-ops");
+type BackupModule = typeof import("../src/lib/crm/backup");
 
 let auth: AuthModule;
 let directory: DirectoryModule;
@@ -30,6 +37,9 @@ let periods: PeriodsModule;
 let leads: LeadsModule;
 let finance: FinanceModule;
 let db: DbModule;
+let leadColumns: LeadColumnsModule;
+let salesOps: SalesOpsModule;
+let backup: BackupModule;
 
 const SEED_PASSWORD = process.env.CRM_SEED_PASSWORD ?? "Sayareh@12345";
 
@@ -44,11 +54,16 @@ beforeAll(async () => {
   periods = await import("../src/lib/crm/periods");
   leads = await import("../src/lib/crm/leads");
   finance = await import("../src/lib/crm/finance");
+  leadColumns = await import("../src/lib/crm/lead-columns");
+  salesOps = await import("../src/lib/crm/sales-ops");
+  backup = await import("../src/lib/crm/backup");
 });
 
 afterAll(() => {
   db.resetDb();
   for (const suffix of ["", "-wal", "-shm"]) rmSync(`${DB_PATH}${suffix}`, { force: true });
+  rmSync(BACKUP_DIR, { recursive: true, force: true });
+  rmSync(COPY_DIR, { recursive: true, force: true });
 });
 
 function admin() {
@@ -323,5 +338,74 @@ describe("assistant", () => {
 
     assistant.clearAssistantHistory(agent);
     expect(assistant.listAssistantMessages(agent).length).toBe(0);
+  });
+});
+
+describe("personal lead columns", () => {
+  test("each account keeps its own columns", () => {
+    const first = staff("columns-agent", "sales_agent");
+    const second = staff("columns-agent-2", "sales_agent");
+
+    expect(leadColumns.leadColumnsFor(first.id)).toEqual(["gradeCity"]);
+
+    expect(leadColumns.saveLeadColumns(["note", "source"], first).ok).toBe(true);
+    expect(leadColumns.leadColumnsFor(first.id)).toEqual(["source", "note"]);
+    expect(leadColumns.leadColumnsFor(second.id)).toEqual(["gradeCity"]);
+
+    expect(leadColumns.saveLeadColumns([], first).ok).toBe(false);
+    expect(leadColumns.saveLeadColumns(["unknown"], first).ok).toBe(false);
+    expect(leadColumns.leadColumnsFor(first.id)).toEqual(["source", "note"]);
+  });
+});
+
+describe("trend, comparison and follow-up export", () => {
+  test("the trend and the comparison read the period numbers", () => {
+    const trend = periods.periodTrend(admin());
+    const december = trend.find((point) => point.month === "2026-12");
+
+    expect(december?.paid).toBe(1_000_000);
+    expect(december?.status).toBe("closed");
+    expect(trend.map((point) => point.month)).toContain("2027-01");
+
+    const comparison = periods.comparePeriods(admin(), "2027-01");
+    expect(comparison.current?.paid).toBe(500_000);
+    expect(comparison.previous?.paid).toBe(1_000_000);
+  });
+
+  test("a follow-up export has the rows of the scope", () => {
+    const lead = leads.saveLead(
+      {
+        fullName: "سرنخ پیگیری آزمون",
+        phone: "09120000002",
+        grade: "",
+        city: "",
+        source: "",
+        intent: "",
+        branchId: "branch-main",
+        guardianName: "",
+        guardianPhone: "",
+        note: "",
+      },
+      admin(),
+    );
+    expect(lead.ok).toBe(true);
+    if (!lead.ok) return;
+
+    expect(salesOps.createFollowup(lead.data.id, { priority: "high", dueAt: "", note: "تماس دوباره" }, admin()).ok).toBe(true);
+
+    const table = reports.exportTable(admin(), "followups");
+    expect(table?.headers).toContain("وضعیت");
+    expect(table?.rows.some((row) => row[2] === "تماس دوباره" && row[6] === "باز")).toBe(true);
+
+    expect(reports.reportKindAllowed(staff("followup-agent", "sales_agent"), "followups")).toBe(true);
+    expect(reports.reportKindAllowed(staff("followup-accountant", "accountant"), "followups")).toBe(false);
+  });
+
+  test("the daily backup also writes the outer copy", () => {
+    const file = backup.runBackup(new Date("2026-12-11T03:00:00.000Z"));
+
+    expect(existsSync(file.path)).toBe(true);
+    expect(file.copied).toBe(join(COPY_DIR, file.name));
+    if (file.copied) expect(existsSync(file.copied)).toBe(true);
   });
 });

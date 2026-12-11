@@ -1,15 +1,18 @@
 // farnoudhosseini */ Daily backup of the CRM database. VACUUM INTO writes one consistent file even while the panel is
 // open; the server keeps the last two weeks and drops the older files. One file per day: a second run replaces the
 // file of the same day.
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { crmDatabasePath, getDb } from "./db";
 
 export const BACKUP_FOLDER = process.env.CRM_BACKUP_DIR ?? join(process.cwd(), "backups");
+// farnoudhosseini */ An optional second folder outside this machine or outside this disk, for example a mapped
+// network drive or a synced folder. When it is empty the backup stays in one place only.
+export const BACKUP_COPY_FOLDER = process.env.CRM_BACKUP_COPY_DIR ?? "";
 const KEEP_DAYS = Number(process.env.CRM_BACKUP_KEEP ?? 14);
 const RUN_HOUR = 3;
 
-export type BackupFile = { name: string; path: string; at: string; bytes: number };
+export type BackupFile = { name: string; path: string; at: string; bytes: number; copied: string | null };
 
 export function listBackups(): BackupFile[] {
   if (!existsSync(BACKUP_FOLDER)) return [];
@@ -20,7 +23,7 @@ export function listBackups(): BackupFile[] {
       const path = join(BACKUP_FOLDER, name);
       const info = statSync(path);
 
-      return { name, path, at: info.mtime.toISOString(), bytes: info.size };
+      return { name, path, at: info.mtime.toISOString(), bytes: info.size, copied: null };
     })
     .sort((first, second) => second.name.localeCompare(first.name));
 }
@@ -40,9 +43,23 @@ export function runBackup(now = new Date()): BackupFile {
   getDb().exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
   prune();
 
+  // farnoudhosseini */ The outer copy never stops the daily backup: a missing drive is reported and the local file
+  // stays valid.
+  let copied: string | null = null;
+  if (BACKUP_COPY_FOLDER) {
+    try {
+      mkdirSync(BACKUP_COPY_FOLDER, { recursive: true });
+      const copyTarget = join(BACKUP_COPY_FOLDER, name);
+      copyFileSync(target, copyTarget);
+      copied = copyTarget;
+    } catch (error) {
+      console.error(`[crm] کپی بیرونی پشتیبان انجام نشد (${BACKUP_COPY_FOLDER}):`, error);
+    }
+  }
+
   const info = statSync(target);
 
-  return { name, path: target, at: info.mtime.toISOString(), bytes: info.size };
+  return { name, path: target, at: info.mtime.toISOString(), bytes: info.size, copied };
 }
 
 // farnoudhosseini */ The timer runs at 03:00 local time and then every day. It does not hold the process open, and
