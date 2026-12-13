@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CalendarClock, CalendarDays, ChevronRight, ListTodo, UserRound } from "lucide-react";
+import { Bell, CalendarClock, CalendarDays, ChevronRight, ListTodo, MessageSquare, UserRound } from "lucide-react";
 import { PageHeader } from "@/components/panel/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { cn } from "@/lib/cn";
 import { getUser } from "@/lib/crm/directory";
+import { unreadNotifications } from "@/lib/crm/notifications";
 import { isPlanDay, personPlan, planGroups, type PlanDay } from "@/lib/crm/plan";
 import { roleLabels } from "@/lib/crm/permissions";
 import { getCurrentUser } from "@/lib/crm/session";
+import { unreadMessages } from "@/lib/messages";
 import type { FollowupPriority } from "@/lib/crm/types";
 import { formatJalaliDate, formatJalaliDateTime } from "@/lib/maz/format";
 import { toPersianDigits } from "@/lib/persian-date";
@@ -43,6 +45,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const personRow = personId ? personPlan(actor, personId, day) : null;
   const tasks = personRow?.group?.tasks ?? [];
   const total = personId ? tasks.length : groups.reduce((sum, group) => sum + group.tasks.length, 0);
+  // farnoudhosseini */ The same numbers as the hero, read for the same account, so the two screens never disagree.
+  const messageCount = unreadMessages(actor);
+  const noticeCount = unreadNotifications(actor);
 
   return (
     <div className="flex flex-col gap-4">
@@ -78,6 +83,39 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             {item === "today" ? "امروز" : "فردا"}
           </Link>
         ))}
+
+        {/* farnoudhosseini */} {/* Messages and notices sit in the same row as the two days: one account, one list of what waits. */}
+        <Link
+          href="/panel/messages"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50"
+        >
+          <MessageSquare className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+          پیام خوانده‌نشده
+          <span
+            className={cn(
+              "rounded-full px-1.5 text-[9px] font-semibold",
+              messageCount > 0 ? "bg-error text-white" : "bg-neutral-4 text-neutral-50",
+            )}
+          >
+            {toPersianDigits(String(messageCount))}
+          </span>
+        </Link>
+
+        <Link
+          href="/panel/notifications"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-neutral-10 px-3 text-[11px] text-neutral-60 transition hover:border-primary-30 hover:text-primary-50"
+        >
+          <Bell className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
+          اعلان
+          <span
+            className={cn(
+              "rounded-full px-1.5 text-[9px] font-semibold",
+              noticeCount > 0 ? "bg-error text-white" : "bg-neutral-4 text-neutral-50",
+            )}
+          >
+            {toPersianDigits(String(noticeCount))}
+          </span>
+        </Link>
 
         <p className="ms-auto text-[11px] text-neutral-50">
           {toPersianDigits(String(total))} کار — {formatJalaliDate(new Date().toISOString())}

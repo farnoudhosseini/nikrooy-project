@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CalendarClock, ListTodo, MessageSquare, User } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
@@ -242,10 +243,41 @@ export function WelcomeHero({
                     {membershipLabel}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-white/75 md:text-sm">
-                  {todayCount > 0
-                    ? `${formatCount(todayCount)} کار برای امروز و ${formatCount(tomorrowCount)} کار برای فردا منتظر شماست.`
-                    : "برای امروز برنامه‌ای باقی نمانده."}
+                {/* farnoudhosseini */} {/* One line, three doors: today, tomorrow and the unread inbox of this account. */}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/75 md:text-sm">
+                  {todayCount > 0 ? (
+                    <>
+                      <Link
+                        href="/panel/plan?day=today"
+                        className="underline decoration-white/35 underline-offset-4 transition hover:text-white hover:decoration-white/70"
+                      >
+                        {formatCount(todayCount)} کار امروز
+                      </Link>
+                      <span aria-hidden="true" className="text-white/40">
+                        ·
+                      </span>
+                    </>
+                  ) : (
+                    <span>برای امروز برنامه‌ای باقی نمانده.</span>
+                  )}
+
+                  <Link
+                    href="/panel/plan?day=tomorrow"
+                    className="underline decoration-white/35 underline-offset-4 transition hover:text-white hover:decoration-white/70"
+                  >
+                    {formatCount(tomorrowCount)} کار فردا
+                  </Link>
+
+                  <span aria-hidden="true" className="text-white/40">
+                    ·
+                  </span>
+
+                  <Link
+                    href="/panel/messages"
+                    className="underline decoration-white/35 underline-offset-4 transition hover:text-white hover:decoration-white/70"
+                  >
+                    {unreadCount > 0 ? `${formatCount(unreadCount)} پیام خوانده‌نشده` : "پیام خوانده‌نشده ندارید"}
+                  </Link>
                 </p>
               </div>
             </div>
