@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { controlClass } from "@/components/students/fields";
 import { toPersianDigits } from "@/lib/persian-date";
 import { crmRoles, roleLabels, roleNotes, type CrmRole } from "@/lib/crm/permissions";
+import { crmSections, sectionLabels, type CrmSection } from "@/lib/crm/sections";
 import { saveUserAction, setUserActiveAction } from "@/lib/crm/actions";
 import type { CrmUser } from "@/lib/crm/types";
 
@@ -189,13 +190,14 @@ function UserDialog({
   const [name, setName] = useState(user?.name ?? "");
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [role, setRole] = useState<CrmRole>(user?.role ?? "sales_agent");
+  const [section, setSection] = useState<CrmSection>(user?.section ?? "crm");
   const [branchId, setBranchId] = useState(user?.branchId ?? "");
   const [active, setActive] = useState(user?.active ?? true);
   const [saving, setSaving] = useState(false);
 
   const submit = async () => {
     setSaving(true);
-    const result = await saveUserAction({ id: user?.id, name, phone, role, branchId, active });
+    const result = await saveUserAction({ id: user?.id, name, phone, role, section, branchId, active });
     setSaving(false);
 
     if (!result.ok) {
@@ -223,17 +225,32 @@ function UserDialog({
             </label>
           </div>
 
-          <label className="flex flex-col gap-1">
-            <span className="text-[11px] text-neutral-60">نقش</span>
-            <select value={role} onChange={(event) => setRole(event.target.value as CrmRole)} className={controlClass}>
-              {crmRoles.map((item) => (
-                <option key={item} value={item}>
-                  {roleLabels[item]}
-                </option>
-              ))}
-            </select>
-            <span className="text-[10px] text-neutral-40">{roleNotes[role]}</span>
-          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] text-neutral-60">نقش</span>
+              <select value={role} onChange={(event) => setRole(event.target.value as CrmRole)} className={controlClass}>
+                {crmRoles.map((item) => (
+                  <option key={item} value={item}>
+                    {roleLabels[item]}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] text-neutral-60">بخش</span>
+              <select value={section} onChange={(event) => setSection(event.target.value as CrmSection)} className={controlClass}>
+                {crmSections.map((item) => (
+                  <option key={item} value={item}>
+                    {sectionLabels[item]}
+                  </option>
+                ))}
+              </select>
+              <span className="text-[10px] text-neutral-40">گروه گیرندهٔ پیام‌ها از همین بخش ساخته می‌شود.</span>
+            </label>
+          </div>
+
+          <span className="text-[10px] text-neutral-40">{roleNotes[role]}</span>
 
           <label className="flex flex-col gap-1">
             <span className="text-[11px] text-neutral-60">شعبه</span>

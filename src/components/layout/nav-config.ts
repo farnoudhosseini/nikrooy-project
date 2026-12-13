@@ -27,7 +27,8 @@ export type NavItem = {
 // farnoudhosseini */ Primary panel information architecture, in sidebar order.
 export const sidebarNav: NavItem[] = [
   { href: "/panel", label: "صفحه شخصی", icon: Home },
-  { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
+  // farnoudhosseini */ "پیام‌ها" is the internal messenger itself, a section of the panel and not a product.
+  { href: "/panel/messages", label: "پیام‌ها", icon: MessageSquare },
   { href: "/panel/checkout", label: "تسویه‌حساب", icon: CreditCard },
   { href: "/panel/wallet", label: "کیف پول", icon: Wallet },
   { href: "/panel/assistant", label: "دستیار هوش مصنوعی و تحلیل داده", icon: Sparkles, accent: "هوش مصنوعی" },
@@ -56,7 +57,7 @@ export const featuredServiceNav: NavItem[] = serviceNav.slice(0, 4);
 export const headerNav: NavItem[] = [
   { href: "/panel", label: "صفحه نخست", icon: Home },
   { href: "/panel/products", label: "محصولات", icon: Package },
-  { href: "/panel/notifications", label: "پیام‌ها", icon: MessageSquare },
+  { href: "/panel/messages", label: "پیام‌ها", icon: MessageSquare },
   { href: "/panel/assistant", label: "دستیار هوش مصنوعی", icon: Sparkles },
   { href: "/panel/contact", label: "تماس با ما", icon: Headphones },
 ];

@@ -227,7 +227,7 @@ export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOp
 
   const rows = getDb()
     .prepare(
-      `SELECT f.id, f.lead_id, f.priority, f.status, f.due_at, f.note, f.result, f.created_at,
+      `SELECT f.id, f.lead_id, f.owner_id, f.priority, f.status, f.due_at, f.note, f.result, f.created_at,
               l.code AS lead_code, l.full_name AS lead_name, COALESCE(u.name, '') AS owner_name
          FROM followups f
          JOIN leads l ON l.id = f.lead_id
@@ -239,6 +239,7 @@ export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOp
     .all(...params) as {
     id: string;
     lead_id: string;
+    owner_id: string | null;
     priority: string;
     status: string;
     due_at: string | null;
@@ -255,6 +256,7 @@ export function listFollowups(actor: CrmUser, options: { leadId?: string; onlyOp
     leadId: row.lead_id,
     leadCode: row.lead_code,
     leadName: row.lead_name,
+    ownerId: row.owner_id,
     ownerName: row.owner_name,
     priority: isPriority(row.priority) ? row.priority : "normal",
     status: row.status === "done" ? "done" : "open",

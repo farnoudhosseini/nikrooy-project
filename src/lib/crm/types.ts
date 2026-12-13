@@ -1,6 +1,7 @@
 // farnoudhosseini */ Shared shapes of the CRM. Screens get these from server actions, never from SQL rows.
 import type { CrmRole } from "./permissions";
 import type { LeadStage } from "./lead-stages";
+import type { CrmSection } from "./sections";
 
 export type ActionResult<T = undefined> =
   | { ok: true; data: T }
@@ -11,6 +12,7 @@ export type CrmUser = {
   name: string;
   phone: string;
   role: CrmRole;
+  section: CrmSection;
   branchId: string | null;
   branchName: string;
   active: boolean;
@@ -154,6 +156,7 @@ export type Followup = {
   leadId: string;
   leadCode: string;
   leadName: string;
+  ownerId: string | null;
   ownerName: string;
   priority: FollowupPriority;
   status: FollowupStatus;
@@ -374,20 +377,6 @@ export type RegistrationSyncOutcome = {
   updated: number;
   rematched: number;
 };
-
-// farnoudhosseini */ One internal message between two accounts of the CRM.
-export type CrmMessage = {
-  id: string;
-  fromId: string;
-  fromName: string;
-  toId: string;
-  toName: string;
-  body: string;
-  read: boolean;
-  at: string;
-};
-
-export type MessageContact = { id: string; name: string; role: string; branchName: string };
 
 export type NotificationItem = {
   id: string;

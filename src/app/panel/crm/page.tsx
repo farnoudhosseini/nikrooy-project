@@ -7,7 +7,6 @@ import {
   ContactRound,
   FileSpreadsheet,
   History,
-  MessageSquare,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -48,7 +47,6 @@ export default async function CrmHomePage() {
   const links = [
     { href: "/panel/crm/leads", label: "سرنخ‌ها", note: "پرونده، فیلتر و ارجاع", icon: ContactRound, show: canSeeLeads(user) },
     { href: "/panel/crm/followups", label: "پیگیری‌ها", note: "پیگیری‌های باز", icon: Clock, show: can(user.role, "followup.view.all") || can(user.role, "followup.view.own") },
-    { href: "/panel/crm/messages", label: "پیام‌ها", note: "پیام داخلی بین حساب‌ها", icon: MessageSquare, show: can(user.role, "message.send") },
     { href: "/panel/crm/assistant", label: "دستیار", note: "پرسش از اعداد مجاز شما", icon: Sparkles, show: can(user.role, "ai.use") },
     { href: "/panel/crm/registrations", label: "ثبت‌نام‌ها", note: "تطبیق با سرنخ", icon: ShieldCheck, show: can(user.role, "registration.view") },
     { href: "/panel/crm/finance", label: "مالی", note: "فروش، وصولی و بدهی", icon: Wallet, show: reportKindAllowed(user, "sales") },

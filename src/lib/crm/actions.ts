@@ -39,6 +39,7 @@ export async function saveUserAction(input: {
   name: string;
   phone: string;
   role: CrmRole;
+  section: string;
   branchId: string;
   active: boolean;
 }) {

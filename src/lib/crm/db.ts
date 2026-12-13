@@ -431,6 +431,13 @@ const MIGRATIONS: { version: number; sql: string }[] = [
       ALTER TABLE users DROP COLUMN password_changed_at;
     `,
   },
+  {
+    // farnoudhosseini */ The part of the panel a person works in, so a message can address a whole section.
+    version: 15,
+    sql: `
+      ALTER TABLE users ADD COLUMN section TEXT NOT NULL DEFAULT 'crm';
+    `,
+  },
 ];
 
 // farnoudhosseini */ The first run gets one central branch, one admin and the default rules, so the panel opens

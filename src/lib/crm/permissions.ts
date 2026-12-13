@@ -59,7 +59,6 @@ export type Capability =
   | "report.view.own"
   | "report.view.finance"
   | "failure.view"
-  | "message.send"
   | "ai.use";
 
 // farnoudhosseini */ Source of truth for access. Add a capability here first, then use it in the service.
@@ -102,7 +101,6 @@ const MATRIX: Record<Capability, CrmRole[]> = {
   "report.view.own": ["sales_agent"],
   "report.view.finance": ["accountant"],
   "failure.view": ["admin", "sales_manager", "accountant", "observer"],
-  "message.send": ["admin", "sales_manager", "sales_agent", "accountant", "observer"],
   "ai.use": ["admin", "sales_manager", "sales_agent", "accountant", "observer"],
 };
 

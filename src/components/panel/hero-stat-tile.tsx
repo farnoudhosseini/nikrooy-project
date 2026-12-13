@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useEffect } from "react";
+import Link from "next/link";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -12,13 +13,16 @@ export type HeroStat = {
   value: number;
   unit: string;
   icon: LucideIcon;
-  // farnoudhosseini */ Oldest to newest, one point per day of the period below.
-  trend: number[];
+  // farnoudhosseini */ Oldest to newest, one point per day of the period below. Fewer than two points means no
+  // history yet, so the tile shows the number and the place it leads to instead of a line.
+  trend?: number[];
   trendLabels?: string[];
   // farnoudhosseini */ The comparison number behind the delta pill; falls back to the first point.
   previous?: number;
   goodWhen?: "up" | "down";
   period?: string;
+  // farnoudhosseini */ Where the tile leads: the list behind the number.
+  href?: string;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
@@ -60,19 +64,23 @@ function buildSparkline(trend: number[]) {
   return { line, area: `${line} L0 ${SPARK_H} L${SPARK_W} ${SPARK_H} Z` };
 }
 
+const boxClass =
+  "relative flex h-full min-w-0 flex-col rounded-xl border border-white/15 bg-white/8 p-3 outline-none transition-colors";
+
 export function HeroStatTile({ stat }: { stat: HeroStat }) {
   const reduce = useReducedMotion();
   const gradientId = useId().replace(/:/g, "");
   const [active, setActive] = useState<number | null>(null);
 
-  const points = stat.trend;
+  const points = stat.trend ?? [];
+  const hasTrend = points.length > 1;
   const { line, area } = buildSparkline(points);
   const count = points.length;
 
   const previous = stat.previous ?? points[0] ?? stat.value;
   const delta = previous ? ((stat.value - previous) / Math.abs(previous)) * 100 : 0;
   const rounded = Math.round(delta * 10) / 10;
-  const good = rounded === 0 ? null : (stat.goodWhen ?? "up") === "up" ? rounded > 0 : rounded < 0;
+  const good = !hasTrend || rounded === 0 ? null : (stat.goodWhen ?? "up") === "up" ? rounded > 0 : rounded < 0;
 
   // farnoudhosseini */ The number counts up once, then follows the scrubbed point.
   const shown = useMotionValue(reduce ? stat.value : 0);
@@ -99,19 +107,8 @@ export function HeroStatTile({ stat }: { stat: HeroStat }) {
   const activePoint = active === null ? null : points[active];
   const activeLabel = active === null ? null : (stat.trendLabels?.[active] ?? null);
 
-  return (
-    <li
-      role="group"
-      aria-label={`${stat.label}: ${formatCount(stat.value)} ${stat.unit}`}
-      tabIndex={0}
-      onPointerMove={scrub}
-      onPointerDown={scrub}
-      onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") setActive(null);
-      }}
-      onBlur={() => setActive(null)}
-      className="relative flex min-w-0 flex-col rounded-xl border border-white/15 bg-white/8 p-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40"
-    >
+  const content = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[11px] font-medium leading-5 text-white/80">{stat.label}</span>
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/10 text-white/85">
@@ -125,28 +122,30 @@ export function HeroStatTile({ stat }: { stat: HeroStat }) {
           <span className="text-[11px] text-white/65">{stat.unit}</span>
         </span>
 
-        <span
-          className={cn(
-            "flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums",
-            good === null
-              ? "bg-white/10 text-white/70"
-              : good
-                ? "bg-[#03d54a]/15 text-[#93eeb2]"
-                : "bg-[#ff2400]/15 text-[#ffb6ab]",
-          )}
-        >
-          {rounded !== 0 ? (
-            <svg
-              viewBox="0 0 10 10"
-              className={cn("size-2 shrink-0", rounded < 0 && "rotate-180")}
-              fill="currentColor"
-              aria-hidden="true"
-            >
-              <path d="M5 1.5 9 7.5H1Z" />
-            </svg>
-          ) : null}
-          {formatCount(Math.abs(rounded))}٪
-        </span>
+        {hasTrend ? (
+          <span
+            className={cn(
+              "flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums",
+              good === null
+                ? "bg-white/10 text-white/70"
+                : good
+                  ? "bg-[#03d54a]/15 text-[#93eeb2]"
+                  : "bg-[#ff2400]/15 text-[#ffb6ab]",
+            )}
+          >
+            {rounded !== 0 ? (
+              <svg
+                viewBox="0 0 10 10"
+                className={cn("size-2 shrink-0", rounded < 0 && "rotate-180")}
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M5 1.5 9 7.5H1Z" />
+              </svg>
+            ) : null}
+            {formatCount(Math.abs(rounded))}٪
+          </span>
+        ) : null}
       </div>
 
       <span className="mt-0.5 min-h-4 truncate text-[10px] text-white/55">
@@ -155,49 +154,88 @@ export function HeroStatTile({ stat }: { stat: HeroStat }) {
           : (stat.period ?? "۷ روز گذشته")}
       </span>
 
-      <div className="relative mt-1.5 h-9">
-        <svg
-          viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
-          preserveAspectRatio="none"
-          className="h-full w-full overflow-visible"
-          aria-hidden="true"
-        >
-          <defs>
-            <linearGradient id={`${gradientId}-fill`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="white" stopOpacity="0.22" />
-              <stop offset="1" stopColor="white" stopOpacity="0" />
-            </linearGradient>
-          </defs>
+      {hasTrend ? (
+        <div className="relative mt-1.5 h-9">
+          <svg
+            viewBox={`0 0 ${SPARK_W} ${SPARK_H}`}
+            preserveAspectRatio="none"
+            className="h-full w-full overflow-visible"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={`${gradientId}-fill`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="white" stopOpacity="0.22" />
+                <stop offset="1" stopColor="white" stopOpacity="0" />
+              </linearGradient>
+            </defs>
 
-          <path d={area} fill={`url(#${gradientId}-fill)`} />
-          <path
-            d={line}
-            fill="none"
-            stroke="white"
-            strokeOpacity="0.85"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
-
-          {activePoint != null ? (
-            <circle
-              cx={SPARK_W - ((active ?? 0) / Math.max(1, count - 1)) * SPARK_W}
-              cy={
-                4 +
-                (1 - (activePoint - Math.min(...points)) / (Math.max(...points) - Math.min(...points) || 1)) *
-                  (SPARK_H - 10)
-              }
-              r={3}
-              fill="white"
-              stroke="rgb(255 255 255 / 0.35)"
-              strokeWidth={2}
+            <path d={area} fill={`url(#${gradientId}-fill)`} />
+            <path
+              d={line}
+              fill="none"
+              stroke="white"
+              strokeOpacity="0.85"
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
             />
-          ) : null}
-        </svg>
-      </div>
+
+            {activePoint != null ? (
+              <circle
+                cx={SPARK_W - ((active ?? 0) / Math.max(1, count - 1)) * SPARK_W}
+                cy={
+                  4 +
+                  (1 - (activePoint - Math.min(...points)) / (Math.max(...points) - Math.min(...points) || 1)) *
+                    (SPARK_H - 10)
+                }
+                r={3}
+                fill="white"
+                stroke="rgb(255 255 255 / 0.35)"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            ) : null}
+          </svg>
+        </div>
+      ) : null}
+    </>
+  );
+
+  const aria = `${stat.label}: ${formatCount(stat.value)} ${stat.unit}`;
+
+  // farnoudhosseini */ With a destination the whole tile is one target: a tap opens the list behind the number.
+  if (stat.href) {
+    return (
+      <li className="min-w-0">
+        <Link
+          href={stat.href}
+          aria-label={aria}
+          className={cn(
+            boxClass,
+            "hover:border-white/30 hover:bg-white/14 focus-visible:ring-2 focus-visible:ring-white/40",
+          )}
+        >
+          {content}
+        </Link>
+      </li>
+    );
+  }
+
+  return (
+    <li
+      role="group"
+      aria-label={aria}
+      tabIndex={0}
+      onPointerMove={scrub}
+      onPointerDown={scrub}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") setActive(null);
+      }}
+      onBlur={() => setActive(null)}
+      className={cn(boxClass, "focus-visible:ring-2 focus-visible:ring-white/40")}
+    >
+      {content}
     </li>
   );
 }

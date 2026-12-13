@@ -1,17 +1,17 @@
 "use server";
 
-// farnoudhosseini */ Message actions of the signed-in account. The service checks that the message belongs to the
-// receiver before it is marked read.
+// farnoudhosseini */ Actions of the panel messenger. They live at the panel level, because messages are a section
+// of the panel and not a part of a product.
 import { revalidatePath } from "next/cache";
 import { markInboxRead, markMessageRead, sendMessage } from "./messages";
-import { getCurrentUser } from "./session";
+import { getCurrentUser } from "./crm/session";
 
 function refresh() {
-  revalidatePath("/panel/crm/messages");
-  revalidatePath("/panel/crm");
+  revalidatePath("/panel/messages");
+  revalidatePath("/panel");
 }
 
-export async function sendMessageAction(input: { toId: string; body: string }) {
+export async function sendMessageAction(input: { toIds: string[]; body: string }) {
   const actor = await getCurrentUser();
   const result = sendMessage(input, actor);
   refresh();

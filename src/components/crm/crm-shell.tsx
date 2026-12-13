@@ -12,7 +12,6 @@ import {
   FileUp,
   History,
   LayoutDashboard,
-  MessageSquare,
   Sparkles,
   Settings2,
   ShieldCheck,
@@ -27,11 +26,10 @@ import type { CrmUser, NotificationItem } from "@/lib/crm/types";
 
 // farnoudhosseini */ A tab appears only when the role has one of its permissions. The page checks again, but the
 // person never sees a tab that would only answer "دسترسی ندارید".
-const tabs: { href: string; label: string; icon: LucideIcon; exact?: boolean; anyOf?: Capability[]; badge?: "messages" }[] = [
+const tabs: { href: string; label: string; icon: LucideIcon; exact?: boolean; anyOf?: Capability[] }[] = [
   { href: "/panel/crm", label: "داشبورد", icon: LayoutDashboard, exact: true },
   { href: "/panel/crm/leads", label: "سرنخ‌ها", icon: ContactRound, anyOf: ["lead.view.all", "lead.view.branch", "lead.view.own"] },
   { href: "/panel/crm/followups", label: "پیگیری‌ها", icon: Clock, anyOf: ["followup.view.all", "followup.view.own"] },
-  { href: "/panel/crm/messages", label: "پیام‌ها", icon: MessageSquare, anyOf: ["message.send"], badge: "messages" },
   { href: "/panel/crm/assistant", label: "دستیار", icon: Sparkles, anyOf: ["ai.use"] },
   { href: "/panel/crm/registrations", label: "ثبت‌نام‌ها", icon: ShieldCheck, anyOf: ["registration.view"] },
   { href: "/panel/crm/finance", label: "مالی", icon: Wallet, anyOf: ["finance.view.all", "finance.view.own"] },
@@ -50,12 +48,10 @@ export function CrmShell({
   user,
   notifications,
   unread,
-  unreadMessages,
 }: {
   user: CrmUser;
   notifications: NotificationItem[];
   unread: number;
-  unreadMessages: number;
 }) {
   const pathname = usePathname();
 
@@ -82,11 +78,6 @@ export function CrmShell({
               >
                 <Icon className="size-3.5" strokeWidth={1.9} aria-hidden="true" />
                 {tab.label}
-                {tab.badge === "messages" && unreadMessages > 0 ? (
-                  <span className={cn("rounded-full px-1.5 text-[9px] font-semibold", active ? "bg-white/25 text-white" : "bg-error text-white")}>
-                    {unreadMessages}
-                  </span>
-                ) : null}
               </Link>
             );
             })}

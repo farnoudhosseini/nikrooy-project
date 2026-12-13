@@ -14,7 +14,7 @@ process.env.CRM_BACKUP_COPY_DIR = COPY_DIR;
 process.env.CRM_AI_API_KEY = "";
 
 type DirectoryModule = typeof import("../src/lib/crm/directory");
-type MessagesModule = typeof import("../src/lib/crm/messages");
+type MessagesModule = typeof import("../src/lib/messages");
 type AssistantModule = typeof import("../src/lib/crm/assistant");
 type ReportsModule = typeof import("../src/lib/crm/reports");
 type CommissionModule = typeof import("../src/lib/crm/commission");
@@ -25,6 +25,7 @@ type DbModule = typeof import("../src/lib/crm/db");
 type LeadColumnsModule = typeof import("../src/lib/crm/lead-columns");
 type SalesOpsModule = typeof import("../src/lib/crm/sales-ops");
 type BackupModule = typeof import("../src/lib/crm/backup");
+type PlanModule = typeof import("../src/lib/crm/plan");
 
 let directory: DirectoryModule;
 let messages: MessagesModule;
@@ -38,11 +39,12 @@ let db: DbModule;
 let leadColumns: LeadColumnsModule;
 let salesOps: SalesOpsModule;
 let backup: BackupModule;
+let plan: PlanModule;
 
 beforeAll(async () => {
   db = await import("../src/lib/crm/db");
   directory = await import("../src/lib/crm/directory");
-  messages = await import("../src/lib/crm/messages");
+  messages = await import("../src/lib/messages");
   assistant = await import("../src/lib/crm/assistant");
   reports = await import("../src/lib/crm/reports");
   commission = await import("../src/lib/crm/commission");
@@ -52,6 +54,7 @@ beforeAll(async () => {
   leadColumns = await import("../src/lib/crm/lead-columns");
   salesOps = await import("../src/lib/crm/sales-ops");
   backup = await import("../src/lib/crm/backup");
+  plan = await import("../src/lib/crm/plan");
 });
 
 afterAll(() => {
@@ -67,8 +70,8 @@ function admin() {
   return user;
 }
 
-function staff(name: string, role: "sales_agent" | "accountant" | "observer") {
-  const result = directory.saveUser({ name, phone: "", role, branchId: "", active: true }, admin());
+function staff(name: string, role: "sales_agent" | "sales_manager" | "accountant" | "observer") {
+  const result = directory.saveUser({ name, phone: "", role, section: "crm", branchId: "", active: true }, admin());
   expect(result.ok).toBe(true);
 
   const created = directory.listUsers(admin()).find((user) => user.name === name);
@@ -103,7 +106,7 @@ describe("the head account without a login", () => {
 describe("permissions on the real account", () => {
   test("an agent cannot create an account", () => {
     const agent = staff("permission-agent", "sales_agent");
-    const result = directory.saveUser({ name: "دوم", phone: "", role: "observer", branchId: "", active: true }, agent);
+    const result = directory.saveUser({ name: "دوم", phone: "", role: "observer", section: "crm", branchId: "", active: true }, agent);
 
     expect(result.ok).toBe(false);
   });
@@ -257,7 +260,7 @@ describe("internal messages", () => {
     const sender = admin();
     const receiver = staff("message-target", "sales_agent");
 
-    const sent = messages.sendMessage({ toId: receiver.id, body: "سلام، پروندهٔ تازه را ببین." }, sender);
+    const sent = messages.sendMessage({ toIds: [receiver.id], body: "سلام، پروندهٔ تازه را ببین." }, sender);
     expect(sent.ok).toBe(true);
     expect(messages.unreadMessages(receiver)).toBe(1);
 
@@ -280,8 +283,89 @@ describe("internal messages", () => {
     const target = staff("inactive-target", "observer");
     directory.setUserActive(target.id, false, admin());
 
-    const result = messages.sendMessage({ toId: target.id, body: "پیام" }, admin());
+    const result = messages.sendMessage({ toIds: [target.id], body: "پیام" }, admin());
     expect(result.ok).toBe(false);
+  });
+
+  test("a message to a role group reaches every person of the group", () => {
+    const first = staff("group-manager-one", "sales_manager");
+    const second = staff("group-manager-two", "sales_manager");
+    const others = messages.messageContacts(admin()).filter((contact) => contact.role === "sales_manager");
+    expect(others.length).toBeGreaterThanOrEqual(1);
+
+    const result = messages.sendMessage({ toIds: [first.id, second.id], body: "جلسهٔ فروش فردا صبح." }, admin());
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.sent).toBe(2);
+
+    expect(messages.unreadMessages(first)).toBe(1);
+    expect(messages.unreadMessages(second)).toBe(1);
+  });
+
+  test("the same account cannot send a message to itself", () => {
+    const sender = staff("self-message", "sales_agent");
+
+    expect(messages.sendMessage({ toIds: [sender.id], body: "سلام" }, sender).ok).toBe(false);
+  });
+
+  test("the messenger needs no permission of a product", () => {
+    // farnoudhosseini */ An observer may open almost nothing, but he still has a panel account and a messenger.
+    const observer = staff("messenger-observer", "observer");
+
+    expect(messages.messageContacts(observer).length).toBeGreaterThan(0);
+    expect(messages.sendMessage({ toIds: [admin().id], body: "سلام از ناظر" }, observer).ok).toBe(true);
+    expect(messages.unreadMessages(admin())).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("the day plan", () => {
+  test("today and tomorrow keep their own tasks under their owner", () => {
+    const lead = leads.saveLead(
+      {
+        fullName: "سرنخ برنامهٔ روز",
+        phone: "09120000031",
+        grade: "",
+        city: "",
+        source: "",
+        intent: "",
+        branchId: "branch-main",
+        guardianName: "",
+        guardianPhone: "",
+        note: "",
+      },
+      admin(),
+    );
+    expect(lead.ok).toBe(true);
+    if (!lead.ok) return;
+
+    const today = plan.planDayBounds("today");
+    const tomorrow = plan.planDayBounds("tomorrow");
+
+    expect(
+      salesOps.createFollowup(
+        lead.data.id,
+        { priority: "high", dueAt: new Date(today.from + 3 * 3_600_000).toISOString(), note: "کار امروز" },
+        admin(),
+      ).ok,
+    ).toBe(true);
+    expect(
+      salesOps.createFollowup(
+        lead.data.id,
+        { priority: "normal", dueAt: new Date(tomorrow.from + 3 * 3_600_000).toISOString(), note: "کار فردا" },
+        admin(),
+      ).ok,
+    ).toBe(true);
+
+    const counts = plan.planCounts(admin());
+    expect(counts.today).toBeGreaterThanOrEqual(1);
+    expect(counts.tomorrow).toBeGreaterThanOrEqual(1);
+
+    const todayGroups = plan.planGroups(admin(), "today");
+    const mine = todayGroups.find((group) => group.userId === "user-admin");
+    expect(mine?.tasks.some((task) => task.note === "کار امروز")).toBe(true);
+    expect(mine?.tasks.some((task) => task.note === "کار فردا")).toBe(false);
+
+    const tomorrowGroups = plan.planGroups(admin(), "tomorrow");
+    expect(tomorrowGroups.some((group) => group.tasks.some((task) => task.note === "کار فردا"))).toBe(true);
   });
 });
 

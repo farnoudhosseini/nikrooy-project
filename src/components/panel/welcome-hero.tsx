@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarClock, ListTodo, MessageSquare, User } from "lucide-react";
 import { cn } from "@/lib/cn";
 import {
+  formatCount,
   formatPersianDate,
   getDayMinutes,
   getDayPeriod,
@@ -13,47 +14,8 @@ import {
 import { HeroActivityChart } from "./hero-activity-chart";
 import { HeroStatTile, type HeroStat } from "./hero-stat-tile";
 
-// farnoudhosseini */ Three KPIs only: today's work, tomorrow's work, unread messages. The daily series are
-// placeholders until the schedule and message stores are wired; each headline value is the last point, so a
-// tile never disagrees with its own sparkline.
-const weekLabels = ["۶ روز پیش", "۵ روز پیش", "۴ روز پیش", "۳ روز پیش", "۲ روز پیش", "دیروز", "امروز"];
-
 // farnoudhosseini */ Plan label beside the greeting until billing exposes the real subscription.
 const membershipLabel = "اشتراک الماسی";
-
-const heroStats: HeroStat[] = [
-  {
-    label: "کارهای امروز",
-    value: 4,
-    unit: "کار",
-    icon: ListTodo,
-    trend: [7, 6, 8, 5, 6, 6, 4],
-    trendLabels: weekLabels,
-    previous: 6,
-    period: "نسبت به دیروز",
-  },
-  {
-    label: "کارهای فردا",
-    value: 6,
-    unit: "کار",
-    icon: CalendarClock,
-    trend: [3, 4, 4, 5, 5, 5, 6],
-    trendLabels: weekLabels,
-    previous: 5,
-    period: "نسبت به دیروز",
-  },
-  {
-    label: "پیام خوانده‌نشده",
-    value: 3,
-    unit: "پیام",
-    icon: MessageSquare,
-    trend: [7, 6, 4, 5, 4, 4, 3],
-    trendLabels: weekLabels,
-    previous: 4,
-    goodWhen: "down",
-    period: "نسبت به دیروز",
-  },
-];
 
 // farnoudhosseini */ Fixed star field for the night sky: a calm, static scatter.
 const stars = [
@@ -163,14 +125,30 @@ function SunDial({ period, minutes }: { period: DayPeriod; minutes: number }) {
 export function WelcomeHero({
   initialPeriod,
   initialMinutes,
+  userName,
+  todayCount,
+  tomorrowCount,
+  unreadCount,
 }: {
   initialPeriod: DayPeriod;
   initialMinutes: number;
+  userName: string;
+  todayCount: number;
+  tomorrowCount: number;
+  unreadCount: number;
 }) {
   const [period, setPeriod] = useState<DayPeriod>(initialPeriod);
   const [minutes, setMinutes] = useState<number>(initialMinutes);
   const heroRef = useRef<HTMLElement>(null);
   const isNight = period === "night";
+
+  // farnoudhosseini */ Three tiles of real work: the open tasks of today, of tomorrow, and the unread messages.
+  // Each tile opens the list behind its number.
+  const heroStats: HeroStat[] = [
+    { label: "کارهای امروز", value: todayCount, unit: "کار", icon: ListTodo, href: "/panel/plan?day=today", period: "برنامهٔ امروز" },
+    { label: "کارهای فردا", value: tomorrowCount, unit: "کار", icon: CalendarClock, href: "/panel/plan?day=tomorrow", period: "برنامهٔ فردا" },
+    { label: "پیام خوانده‌نشده", value: unreadCount, unit: "پیام", icon: MessageSquare, href: "/panel/messages", period: "صندوق دریافت" },
+  ];
 
   // farnoudhosseini */ The pointer light is painted from two CSS variables, so following the cursor costs
   // no React render; only the hover opacity is animated.
@@ -258,14 +236,16 @@ export function WelcomeHero({
               <div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <h2 className="text-xl font-extrabold tracking-tight md:text-2xl">
-                    {greetingByPeriod[period]}، کاربر!
+                    {greetingByPeriod[period]}، {userName}!
                   </h2>
                   <span className="rounded-full border border-white/20 bg-white/12 px-2 py-0.5 text-[10px] font-medium text-white/85 md:text-[11px]">
                     {membershipLabel}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-white/75 md:text-sm">
-                  {isNight ? "برای امشب برنامه‌ای باقی نمانده." : "برای امروز برنامه‌ای باقی نمانده."}
+                  {todayCount > 0
+                    ? `${formatCount(todayCount)} کار برای امروز و ${formatCount(tomorrowCount)} کار برای فردا منتظر شماست.`
+                    : "برای امروز برنامه‌ای باقی نمانده."}
                 </p>
               </div>
             </div>
